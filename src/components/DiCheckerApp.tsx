@@ -534,7 +534,7 @@ export default function DiCheckerApp() {
                   value={kbbiQuery}
                   onChange={(e) => setKbbiQuery(e.target.value)}
                   placeholder="Ketik satu kata, mis. analisis atau memengaruhi"
-                  className="min-h-[44px] min-w-0 flex-1 rounded-md border border-stone-300 bg-stone-50 px-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-300"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-md border border-stone-300 bg-stone-50 px-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-300 dark:focus:bg-stone-950"
                 />
                 <button
                   type="submit"

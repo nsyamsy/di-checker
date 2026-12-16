@@ -59,7 +59,7 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const kbbiUrl = `https://kbbi.kemdikbud.go.id/entri/${encodeURIComponent(word)}`;
+  const kbbiUrl = `https://kbbi.kemendikdasmen.go.id/entri/${encodeURIComponent(word)}`;
 
   try {
     const res = await fetch(kbbiUrl, {
@@ -137,7 +137,9 @@ export async function GET(request: NextRequest) {
     }
 
     const h2Match = html.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
-    const lemma = h2Match ? stripHtml(h2Match[1]).replace(/\s*\d+$/, "").trim() : word;
+    const lemma = h2Match
+      ? stripHtml(h2Match[1].replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, ""))
+      : word;
 
     const listMatch =
       html.match(/<ol[^>]*>([\s\S]*?)<\/ol>/i) ||
