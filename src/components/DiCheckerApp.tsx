@@ -86,6 +86,9 @@ function getThemeServerSnapshot(): ThemeMode {
 
 export default function DiCheckerApp() {
   const [text, setText] = useState<string>(SAMPLE_PRESETS[0].text);
+  const [activePresetId, setActivePresetId] = useState<string | null>(
+    SAMPLE_PRESETS[0].id
+  );
   const [filter, setFilter] = useState<FilterTab>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -262,24 +265,11 @@ export default function DiCheckerApp() {
     <div className="min-h-screen flex flex-col">
       <header className="border-b border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-950">
         <div className="mx-auto flex w-full max-w-6xl items-start justify-between gap-3 px-4 py-3.5 sm:items-center sm:px-6 sm:py-4">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2.5">
-              <CekBakuLogo className="h-9 w-9 shrink-0" />
-              <h1 className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
-                CekBaku
-              </h1>
-            </div>
-            <p className="mt-1 text-xs sm:text-sm text-stone-600 dark:text-stone-400">
-              Pemeriksa kata depan{" "}
-              <code className="font-mono font-medium text-stone-800 dark:text-stone-200">
-                di/ke
-              </code>
-              , imbuhan{" "}
-              <code className="font-mono font-medium text-stone-800 dark:text-stone-200">
-                K-T-S-P
-              </code>
-              , dan kosakata baku sesuai EYD V &amp; KBBI.
-            </p>
+          <div className="flex items-center gap-2.5">
+            <CekBakuLogo className="h-9 w-9 shrink-0" />
+            <h1 className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
+              CekBaku
+            </h1>
           </div>
 
           <nav aria-label="Navigasi utama" className="flex shrink-0 items-center gap-2">
@@ -393,25 +383,31 @@ export default function DiCheckerApp() {
 
         {/* Bar contoh teks */}
         <section aria-label="Contoh teks uji" className="mb-4 sm:mb-5">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
-            <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400">
-              Contoh:
-            </span>
-            {SAMPLE_PRESETS.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                onClick={() => {
-                  setText(preset.text);
-                  setSelectedId(null);
-                  setFilter("all");
-                }}
-                className={`min-h-[44px] shrink-0 rounded-md border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 ${focusClass}`}
-                title={preset.description}
-              >
-                {preset.label}
-              </button>
-            ))}
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+            {SAMPLE_PRESETS.map((preset) => {
+              const isActive = activePresetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    setText(preset.text);
+                    setActivePresetId(preset.id);
+                    setSelectedId(null);
+                    setFilter("all");
+                  }}
+                  className={`min-h-[44px] rounded-md border px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${focusClass} ${
+                    isActive
+                      ? "border-stone-900 bg-stone-900 text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
+                      : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+                  }`}
+                  title={preset.description}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
           </div>
         </section>
 
@@ -437,6 +433,7 @@ export default function DiCheckerApp() {
                 value={text}
                 onChange={(e) => {
                   setText(e.target.value);
+                  setActivePresetId(null);
                   setSelectedId(null);
                 }}
                 placeholder="Contoh: Analisa resiko sudah di simpan diruang arsip dan mempengaruhi aktifitas tim."
@@ -473,6 +470,7 @@ export default function DiCheckerApp() {
                   type="button"
                   onClick={() => {
                     setText("");
+                    setActivePresetId(null);
                     setSelectedId(null);
                   }}
                   disabled={!text}
@@ -522,14 +520,9 @@ export default function DiCheckerApp() {
               id="panel-kbbi"
               className="rounded-lg border border-stone-200 bg-white p-4 shadow-xs sm:p-5 dark:border-stone-800 dark:bg-stone-900"
             >
-              <div className="mb-2">
-                <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                  Cek Langsung ke KBBI Daring
-                </h2>
-                <p className="text-xs text-stone-600 dark:text-stone-400">
-                  Terhubung langsung ke KBBI melalui cache CDN tanpa database.
-                </p>
-              </div>
+              <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                Cek Kata di KBBI Daring
+              </h2>
 
               <form onSubmit={handleKbbiSubmit} className="mt-3 flex flex-wrap gap-2">
                 <label htmlFor="kbbi-input" className="sr-only">
@@ -826,9 +819,8 @@ export default function DiCheckerApp() {
       </main>
 
       <footer className="border-t border-stone-200 bg-white py-4 dark:border-stone-800 dark:bg-stone-950">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-stone-500 sm:px-6 dark:text-stone-400">
-          <span>CekBaku · Mengacu pada EYD V &amp; KBBI Daring</span>
-          <span>Pemeriksaan teks berjalan lokal di peramban; pencarian KBBI lewat cache CDN.</span>
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 text-xs text-stone-500 sm:px-6 dark:text-stone-400">
+          <span>CekBaku · EYD V &amp; KBBI Daring</span>
         </div>
       </footer>
     </div>
