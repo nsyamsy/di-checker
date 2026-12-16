@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test --experimental-strip-types src/lib/di-analyzer.test.ts"
+    "test": "node --test --experimental-strip-types src/lib/di-analyzer.test.ts src/lib/indonesian-analyzer.test.ts"
   },
   "dependencies": {
     "next": "16.5.2",

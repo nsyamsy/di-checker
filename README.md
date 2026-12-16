@@ -1,6 +1,6 @@
-# CekDi
+# CekBaku
 
-Aplikasi web berbasis Next.js (siap deploy ke Vercel) untuk memeriksa ketepatan penulisan **kata depan `di`** (dipisah) dan **awalan pasif `di-`** (digabung) dalam bahasa Indonesia sesuai kaidah **EYD V**.
+Aplikasi web berbasis Next.js (siap deploy ke Vercel, tanpa database) untuk memeriksa ketepatan **kata depan `di`/`ke`**, **awalan pasif `di-`**, **peluluhan imbuhan `meN-`/`peN-` (K-T-S-P)**, dan **kosakata baku** dalam bahasa Indonesia sesuai **EYD V**, serta terhubung langsung ke **KBBI Daring** melalui cache CDN Vercel.
 
 ## Fitur Utama
 

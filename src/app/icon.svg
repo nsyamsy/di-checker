@@ -3,15 +3,15 @@
   <rect x="3" y="3" width="58" height="58" rx="11" stroke="#44403c" stroke-width="1.5" />
   <text
     x="32"
-    y="38"
+    y="37"
     text-anchor="middle"
     fill="#faf8f5"
     font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
-    font-size="26"
+    font-size="24"
     font-weight="700"
     letter-spacing="-1"
   >
-    di
+    CB
   </text>
-  <rect x="16" y="45" width="32" height="4" rx="2" fill="#10b981" />
+  <rect x="14" y="45" width="36" height="4" rx="2" fill="#10b981" />
 </svg>

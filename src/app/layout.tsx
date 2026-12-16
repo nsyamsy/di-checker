@@ -15,9 +15,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CekDi — Pemeriksa Kata Depan & Awalan di (EYD V)",
+  title: "CekBaku — Pemeriksa EYD V, Imbuhan & Kata Baku Indonesia",
   description:
-    "Periksa ketepatan penulisan kata depan di (dipisah) dan awalan pasif di- (digabung) dalam bahasa Indonesia sesuai kaidah EYD V secara instan.",
+    "Periksa ketepatan penulisan kata depan di/ke, awalan pasif di-, peluluhan imbuhan meN- (K-T-S-P), kata baku EYD V, serta pencarian langsung KBBI Daring.",
 };
 
 export default function RootLayout({

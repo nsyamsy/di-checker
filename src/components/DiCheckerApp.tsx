@@ -1,23 +1,26 @@
 "use client";
 
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { type DiStatus } from "@/lib/di-analyzer";
 import {
-  analyzeDiText,
-  type DiFinding,
-  type DiStatus,
-} from "@/lib/di-analyzer";
+  analyzeIndonesianText,
+  type TextFinding,
+} from "@/lib/indonesian-analyzer";
 import { SAMPLE_PRESETS } from "@/lib/examples";
+import type { KbbiLookupResponse } from "@/app/api/kbbi/route";
 import {
   AlertCircleIcon,
   BookOpenIcon,
-  CekDiLogo,
+  CekBakuLogo,
   CheckCircleIcon,
   CheckDoubleIcon,
   CheckIcon,
   CloseIcon,
   CopyIcon,
+  ExternalLinkIcon,
   HelpCircleIcon,
   MoonIcon,
+  SearchIcon,
   SunIcon,
   TrashIcon,
 } from "@/components/Icons";
@@ -58,7 +61,7 @@ function StatusIcon({ status }: { status: DiStatus }) {
   return <CheckCircleIcon className="h-3.5 w-3.5 shrink-0" />;
 }
 
-const THEME_EVENT = "cekdi-theme-change";
+const THEME_EVENT = "cekbaku-theme-change";
 
 function subscribeTheme(callback: () => void) {
   window.addEventListener("storage", callback);
@@ -70,7 +73,7 @@ function subscribeTheme(callback: () => void) {
 }
 
 function getThemeSnapshot(): ThemeMode {
-  const saved = window.localStorage.getItem("cekdi-theme");
+  const saved = window.localStorage.getItem("cekbaku-theme");
   if (saved === "dark" || saved === "light") return saved;
   return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
@@ -88,6 +91,13 @@ export default function DiCheckerApp() {
   const [copied, setCopied] = useState(false);
   const [appliedNotice, setAppliedNotice] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+
+  // State pencarian KBBI Daring (tanpa database)
+  const [kbbiQuery, setKbbiQuery] = useState("");
+  const [kbbiLoading, setKbbiLoading] = useState(false);
+  const [kbbiResult, setKbbiResult] = useState<KbbiLookupResponse | null>(null);
+  const [kbbiError, setKbbiError] = useState<string | null>(null);
+
   const theme = useSyncExternalStore(
     subscribeTheme,
     getThemeSnapshot,
@@ -100,11 +110,11 @@ export default function DiCheckerApp() {
 
   const toggleTheme = () => {
     const next: ThemeMode = theme === "dark" ? "light" : "dark";
-    window.localStorage.setItem("cekdi-theme", next);
+    window.localStorage.setItem("cekbaku-theme", next);
     window.dispatchEvent(new Event(THEME_EVENT));
   };
 
-  const analysis = useMemo(() => analyzeDiText(text), [text]);
+  const analysis = useMemo(() => analyzeIndonesianText(text), [text]);
 
   const filteredFindings = useMemo(() => {
     if (filter === "all") return analysis.findings;
@@ -125,7 +135,7 @@ export default function DiCheckerApp() {
     setTimeout(() => setAppliedNotice(null), 3000);
   };
 
-  const handleReplaceSingle = (finding: DiFinding, replacement: string) => {
+  const handleReplaceSingle = (finding: TextFinding, replacement: string) => {
     const updated =
       text.slice(0, finding.start) + replacement + text.slice(finding.end);
     setText(updated);
@@ -151,6 +161,40 @@ export default function DiCheckerApp() {
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
+  };
+
+  const lookupKbbi = async (wordToSearch: string) => {
+    const clean = wordToSearch.trim().toLowerCase();
+    if (!clean) {
+      setKbbiError("Masukkan kata yang ingin diperiksa di KBBI.");
+      setKbbiResult(null);
+      return;
+    }
+
+    setKbbiQuery(clean);
+    setKbbiLoading(true);
+    setKbbiError(null);
+
+    try {
+      const res = await fetch(`/api/kbbi?kata=${encodeURIComponent(clean)}`);
+      const data = await res.json();
+      if (!res.ok) {
+        setKbbiError(data.error || "Permintaan tidak valid.");
+        setKbbiResult(null);
+      } else {
+        setKbbiResult(data as KbbiLookupResponse);
+      }
+    } catch {
+      setKbbiError("Gagal terhubung ke layanan pemeriksa KBBI.");
+      setKbbiResult(null);
+    } finally {
+      setKbbiLoading(false);
+    }
+  };
+
+  const handleKbbiSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void lookupKbbi(kbbiQuery);
   };
 
   const focusClass =
@@ -220,21 +264,21 @@ export default function DiCheckerApp() {
         <div className="mx-auto flex w-full max-w-6xl items-start justify-between gap-3 px-4 py-3.5 sm:items-center sm:px-6 sm:py-4">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5">
-              <CekDiLogo className="h-9 w-9 shrink-0" />
+              <CekBakuLogo className="h-9 w-9 shrink-0" />
               <h1 className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
-                CekDi
+                CekBaku
               </h1>
             </div>
             <p className="mt-1 text-xs sm:text-sm text-stone-600 dark:text-stone-400">
               Pemeriksa kata depan{" "}
               <code className="font-mono font-medium text-stone-800 dark:text-stone-200">
-                di
-              </code>{" "}
-              (dipisah) &amp; awalan pasif{" "}
+                di/ke
+              </code>
+              , imbuhan{" "}
               <code className="font-mono font-medium text-stone-800 dark:text-stone-200">
-                di-
-              </code>{" "}
-              (digabung) sesuai EYD V.
+                K-T-S-P
+              </code>
+              , dan kosakata baku sesuai EYD V &amp; KBBI.
             </p>
           </div>
 
@@ -283,57 +327,71 @@ export default function DiCheckerApp() {
         {showGuide && (
           <section
             id="panduan-eyd"
-            aria-label="Panduan singkat penulisan di sesuai EYD V"
+            aria-label="Panduan singkat penulisan sesuai EYD V"
             className="mb-5 rounded-lg border border-stone-200 bg-white p-4 shadow-xs sm:mb-6 sm:p-5 dark:border-stone-800 dark:bg-stone-900"
           >
             <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
-              Dua Uji Cepat Penulisan &ldquo;di&rdquo; Menurut EYD V
+              Panduan Ringkas Kaidah EYD V
             </h2>
-            <div className="mt-3 grid gap-3 sm:gap-4 md:grid-cols-3">
-              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 sm:p-4 dark:border-stone-800 dark:bg-stone-950">
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
                 <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
                   1. Kata Depan (Dipisah)
                 </h3>
                 <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
-                  Digunakan untuk tempat, arah, posisi, atau waktu. Uji dengan mengganti{" "}
-                  <code className="font-mono">di</code> menjadi{" "}
-                  <code className="font-mono">ke</code> atau{" "}
-                  <code className="font-mono">dari</code>.
+                  <code className="font-mono">di</code> dan{" "}
+                  <code className="font-mono">ke</code> untuk tempat, arah, atau waktu ditulis terpisah.
                 </p>
                 <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
-                  Benar: di rumah, di atas, di sini, di Jakarta
+                  di rumah, ke Jakarta, di atas
                 </p>
               </div>
 
-              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 sm:p-4 dark:border-stone-800 dark:bg-stone-950">
+              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
                 <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
                   2. Awalan Pasif (Digabung)
                 </h3>
                 <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
-                  Membentuk kata kerja pasif. Uji dengan mengubahnya menjadi bentuk aktif berawalan{" "}
-                  <code className="font-mono">me-</code>.
+                  Awalan <code className="font-mono">di-</code> pada kata kerja pasif (uji: ubah ke{" "}
+                  <code className="font-mono">me-</code>) ditulis serangkai.
                 </p>
                 <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
-                  Benar: dimakan (memakan), ditulis (menulis)
+                  dimakan, disimpan, diperiksa
                 </p>
               </div>
 
-              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 sm:p-4 dark:border-stone-800 dark:bg-stone-950">
+              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
                 <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                  3. Kasus Kontekstual
+                  3. Peluluhan K-T-S-P
                 </h3>
                 <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
-                  Kata tertentu berubah makna bergantung kalimatnya. Periksa apakah ia merujuk benda/tempat atau tindakan.
+                  Kata dasar berawalan k/t/s/p + vokal luluh saat bertemu{" "}
+                  <code className="font-mono">meN-</code> atau{" "}
+                  <code className="font-mono">peN-</code>.
+                </p>
+                <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
+                  memengaruhi, menyukseskan
+                </p>
+              </div>
+
+              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
+                <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                  4. Kata Baku &amp; Konteks
+                </h3>
+                <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
+                  Gunakan ejaan baku KBBI dan perhatikan kata kontekstual seperti{" "}
+                  <code className="font-mono">di balik</code> vs{" "}
+                  <code className="font-mono">dibalik</code>.
                 </p>
                 <p className="mt-2 font-mono text-xs text-amber-800 dark:text-amber-300">
-                  Contoh: di balik pintu vs kasur dibalik
+                  analisis, risiko, izin, praktik
                 </p>
               </div>
             </div>
           </section>
         )}
 
-        {/* Bar contoh teks: gulir horizontal rapi di mobile, wrap di desktop */}
+        {/* Bar contoh teks */}
         <section aria-label="Contoh teks uji" className="mb-4 sm:mb-5">
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
             <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-stone-600 dark:text-stone-400">
@@ -358,8 +416,8 @@ export default function DiCheckerApp() {
         </section>
 
         <div className="grid gap-5 lg:grid-cols-12 lg:gap-6">
-          {/* Kolom kiri: Editor & Pratinjau */}
-          <section className="space-y-4 sm:space-y-5 lg:col-span-7" aria-label="Area input dan pratinjau teks">
+          {/* Kolom kiri: Editor, Pratinjau & Pencarian KBBI */}
+          <section className="space-y-4 sm:space-y-5 lg:col-span-7" aria-label="Area input, pratinjau, dan KBBI">
             <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-xs sm:p-5 dark:border-stone-800 dark:bg-stone-900">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <label
@@ -381,7 +439,7 @@ export default function DiCheckerApp() {
                   setText(e.target.value);
                   setSelectedId(null);
                 }}
-                placeholder="Contoh: Dokumen sudah di simpan diruang rapat dan akan diperiksa di Jakarta."
+                placeholder="Contoh: Analisa resiko sudah di simpan diruang arsip dan mempengaruhi aktifitas tim."
                 className="w-full rounded-md border border-stone-300 bg-stone-50 p-3 text-base leading-relaxed text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:outline-none sm:text-[15px] dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-300 dark:focus:bg-stone-950"
               />
 
@@ -458,6 +516,98 @@ export default function DiCheckerApp() {
               </div>
               {renderHighlightedText()}
             </div>
+
+            {/* Pencarian langsung ke KBBI Daring (tanpa database) */}
+            <div
+              id="panel-kbbi"
+              className="rounded-lg border border-stone-200 bg-white p-4 shadow-xs sm:p-5 dark:border-stone-800 dark:bg-stone-900"
+            >
+              <div className="mb-2">
+                <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                  Cek Langsung ke KBBI Daring
+                </h2>
+                <p className="text-xs text-stone-600 dark:text-stone-400">
+                  Terhubung langsung ke KBBI melalui cache CDN tanpa database.
+                </p>
+              </div>
+
+              <form onSubmit={handleKbbiSubmit} className="mt-3 flex flex-wrap gap-2">
+                <label htmlFor="kbbi-input" className="sr-only">
+                  Kata yang ingin dicek di KBBI
+                </label>
+                <input
+                  id="kbbi-input"
+                  type="text"
+                  value={kbbiQuery}
+                  onChange={(e) => setKbbiQuery(e.target.value)}
+                  placeholder="Ketik satu kata, mis. analisis atau memengaruhi"
+                  className="min-h-[44px] min-w-0 flex-1 rounded-md border border-stone-300 bg-stone-50 px-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-300"
+                />
+                <button
+                  type="submit"
+                  disabled={kbbiLoading}
+                  className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-stone-900 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-60 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 ${focusClass}`}
+                >
+                  <SearchIcon className="h-4 w-4 shrink-0" />
+                  <span>{kbbiLoading ? "Mencari..." : "Cek KBBI"}</span>
+                </button>
+              </form>
+
+              {kbbiError && (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+                >
+                  {kbbiError}
+                </p>
+              )}
+
+              {kbbiResult && (
+                <div className="mt-3 rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-sm font-bold text-stone-900 dark:text-stone-100">
+                        {kbbiResult.lemma || kbbiResult.word}
+                      </span>
+                      {kbbiResult.isNonStandard && (
+                        <span className="rounded border border-amber-300 bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">
+                          Bentuk tidak baku
+                        </span>
+                      )}
+                      {kbbiResult.partOfSpeech.map((pos) => (
+                        <span
+                          key={pos}
+                          className="rounded border border-stone-300 bg-white px-2 py-0.5 text-xs font-medium text-stone-700 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300"
+                        >
+                          {pos}
+                        </span>
+                      ))}
+                    </div>
+                    <a
+                      href={kbbiResult.kbbiUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-stone-800 underline hover:text-stone-950 dark:text-stone-200 dark:hover:text-white ${focusClass}`}
+                    >
+                      <span>Buka KBBI Daring</span>
+                      <ExternalLinkIcon className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+
+                  {kbbiResult.status === "found" && kbbiResult.definitions.length > 0 ? (
+                    <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-stone-700 dark:text-stone-300">
+                      {kbbiResult.definitions.map((def, idx) => (
+                        <li key={idx}>{def}</li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
+                      {kbbiResult.message || `Entri "${kbbiResult.word}" tidak ditemukan.`}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           </section>
 
           {/* Kolom kanan: Ringkasan & Daftar Temuan */}
@@ -503,7 +653,7 @@ export default function DiCheckerApp() {
                 </div>
               </div>
 
-              {/* Filter tab: 2x2 grid di mobile, wrap di sm+ */}
+              {/* Filter tab */}
               <div
                 role="tablist"
                 aria-label="Filter status temuan"
@@ -546,18 +696,15 @@ export default function DiCheckerApp() {
                 })}
               </div>
 
-              {/* Daftar temuan: gulir alami di mobile, scroll panel di desktop */}
-              <div className="mt-4 space-y-3 lg:max-h-[540px] lg:overflow-y-auto lg:pr-1">
+              {/* Daftar temuan */}
+              <div className="mt-4 space-y-3 lg:max-h-[640px] lg:overflow-y-auto lg:pr-1">
                 {!text.trim() ? (
                   <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 p-6 text-center text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-400">
-                    Tempel atau ketik kalimat bahasa Indonesia untuk mulai memeriksa penulisan{" "}
-                    <code className="font-mono">di</code>.
+                    Tempel atau ketik kalimat bahasa Indonesia untuk mulai memeriksa ejaan dan imbuhan.
                   </div>
                 ) : analysis.findings.length === 0 ? (
                   <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 p-6 text-center text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-400">
-                    Tidak ditemukan penggunaan kata depan{" "}
-                    <code className="font-mono">di</code> maupun awalan{" "}
-                    <code className="font-mono">di-</code> pada teks ini.
+                    Tidak ditemukan pelanggaran aturan pada teks ini.
                   </div>
                 ) : filteredFindings.length === 0 ? (
                   <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 p-6 text-center text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-400">
@@ -615,8 +762,8 @@ export default function DiCheckerApp() {
                           {item.testHint}
                         </p>
 
-                        {item.status === "incorrect" && (
-                          <div className="mt-3">
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {item.status === "incorrect" && (
                             <button
                               type="button"
                               onClick={() =>
@@ -627,33 +774,47 @@ export default function DiCheckerApp() {
                               <CheckIcon className="h-3.5 w-3.5 shrink-0" />
                               <span>Ubah ke &ldquo;{item.suggestion}&rdquo;</span>
                             </button>
-                          </div>
-                        )}
+                          )}
 
-                        {item.status === "ambiguous" && (
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleReplaceSingle(item, splitVariant)
-                              }
-                              disabled={item.original === splitVariant}
-                              className={`min-h-[44px] rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 ${focusClass}`}
-                            >
-                              Pisah ({splitVariant})
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleReplaceSingle(item, joinedVariant)
-                              }
-                              disabled={item.original === joinedVariant}
-                              className={`min-h-[44px] rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 ${focusClass}`}
-                            >
-                              Gabung ({joinedVariant})
-                            </button>
-                          </div>
-                        )}
+                          {item.status === "ambiguous" && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleReplaceSingle(item, splitVariant)
+                                }
+                                disabled={item.original === splitVariant}
+                                className={`min-h-[44px] rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 ${focusClass}`}
+                              >
+                                Pisah ({splitVariant})
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleReplaceSingle(item, joinedVariant)
+                                }
+                                disabled={item.original === joinedVariant}
+                                className={`min-h-[44px] rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-800 hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 ${focusClass}`}
+                              >
+                                Gabung ({joinedVariant})
+                              </button>
+                            </>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void lookupKbbi(item.lookupWord);
+                              document
+                                .getElementById("panel-kbbi")
+                                ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                            }}
+                            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 ${focusClass}`}
+                          >
+                            <SearchIcon className="h-3.5 w-3.5 shrink-0" />
+                            <span>Cek KBBI ({item.lookupWord})</span>
+                          </button>
+                        </div>
                       </article>
                     );
                   })
@@ -666,8 +827,8 @@ export default function DiCheckerApp() {
 
       <footer className="border-t border-stone-200 bg-white py-4 dark:border-stone-800 dark:bg-stone-950">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-stone-500 sm:px-6 dark:text-stone-400">
-          <span>CekDi · Mengacu pada kaidah penulisan EYD V</span>
-          <span>Berjalan lokal di peramban, tanpa mengirim teks ke pihak ketiga.</span>
+          <span>CekBaku · Mengacu pada EYD V &amp; KBBI Daring</span>
+          <span>Pemeriksaan teks berjalan lokal di peramban; pencarian KBBI lewat cache CDN.</span>
         </div>
       </footer>
     </div>

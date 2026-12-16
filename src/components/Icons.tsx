@@ -4,7 +4,7 @@ interface IconProps {
   className?: string;
 }
 
-export function CekDiLogo({ className = "h-9 w-9" }: IconProps) {
+export function CekBakuLogo({ className = "h-9 w-9" }: IconProps) {
   return (
     <svg
       viewBox="0 0 64 64"
@@ -24,16 +24,16 @@ export function CekDiLogo({ className = "h-9 w-9" }: IconProps) {
       />
       <text
         x="32"
-        y="38"
+        y="37"
         textAnchor="middle"
-        fontSize="26"
+        fontSize="24"
         fontWeight="700"
         letterSpacing="-1"
         className="fill-[#faf8f5] dark:fill-stone-900 font-mono"
       >
-        di
+        CB
       </text>
-      <rect x="16" y="45" width="32" height="4" rx="2" fill="#10b981" />
+      <rect x="14" y="45" width="36" height="4" rx="2" fill="#10b981" />
     </svg>
   );
 }
@@ -133,6 +133,25 @@ export function CheckCircleIcon({ className = "h-4 w-4" }: IconProps) {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
       <circle cx="12" cy="12" r="10" />
       <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+export function SearchIcon({ className = "h-4 w-4" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <circle cx="11" cy="11" r="8" />
+      <path d="m21 21-4.3-4.3" />
+    </svg>
+  );
+}
+
+export function ExternalLinkIcon({ className = "h-3.5 w-3.5" }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className={className}>
+      <path d="M15 3h6v6" />
+      <path d="M10 14 21 3" />
+      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
     </svg>
   );
 }
