@@ -403,44 +403,56 @@ export default function DiCheckerApp() {
             aria-label="Navigasi utama"
             className="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end sm:gap-2"
           >
-            <div
-              role="radiogroup"
-              aria-label="Pilih bahasa pemeriksaan"
-              className="relative inline-grid grid-cols-2 items-center rounded-md border border-stone-300 bg-stone-100 p-0.5 dark:border-stone-700 dark:bg-stone-900"
+            <button
+              type="button"
+              role="switch"
+              aria-checked={isEn}
+              aria-label={
+                isEn
+                  ? "Ganti bahasa pemeriksaan ke Indonesia (ID)"
+                  : "Switch checking language to English (EN)"
+              }
+              title={
+                isEn
+                  ? "Mode English aktif (klik untuk Indonesia)"
+                  : "Mode Indonesia aktif (klik untuk English)"
+              }
+              onClick={() => handleSwitchLang(isEn ? "id" : "en")}
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-bold tracking-wide transition-colors hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:hover:bg-stone-800 ${focusClass}`}
             >
               <span
-                aria-hidden="true"
-                className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded bg-white shadow-xs transition-transform duration-200 dark:bg-stone-700 ${
-                  isEn ? "translate-x-full" : "translate-x-0"
-                }`}
-              />
-              <button
-                type="button"
-                role="radio"
-                aria-checked={!isEn}
-                onClick={() => handleSwitchLang("id")}
-                className={`relative z-10 min-h-[38px] px-2.5 text-xs font-bold tracking-wide transition-colors ${focusClass} ${
+                className={
                   !isEn
                     ? "text-stone-900 dark:text-white"
-                    : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200"
-                }`}
+                    : "text-stone-400 dark:text-stone-500"
+                }
               >
                 ID
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={isEn}
-                onClick={() => handleSwitchLang("en")}
-                className={`relative z-10 min-h-[38px] px-2.5 text-xs font-bold tracking-wide transition-colors ${focusClass} ${
+              </span>
+              <span
+                aria-hidden="true"
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 ${
                   isEn
-                    ? "text-stone-900 dark:text-white"
-                    : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200"
+                    ? "bg-sky-600 dark:bg-sky-500"
+                    : "bg-emerald-600 dark:bg-emerald-500"
                 }`}
               >
+                <span
+                  className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform duration-200 ${
+                    isEn ? "translate-x-[18px]" : "translate-x-[3px]"
+                  }`}
+                />
+              </span>
+              <span
+                className={
+                  isEn
+                    ? "text-stone-900 dark:text-white"
+                    : "text-stone-400 dark:text-stone-500"
+                }
+              >
                 EN
-              </button>
-            </div>
+              </span>
+            </button>
 
             <button
               type="button"
