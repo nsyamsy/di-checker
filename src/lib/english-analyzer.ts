@@ -1,5 +1,6 @@
 import type { AnalysisSummary } from "./di-analyzer.ts";
 import type { TextFinding } from "./indonesian-analyzer.ts";
+import { suggestWordCorrection } from "./word-correction.ts";
 
 export interface EnglishAnalysisResult {
   originalText: string;
@@ -29,7 +30,58 @@ const TYPOS_MAP: Record<string, string> = {
   tommorow: "tomorrow",
   wierd: "weird",
   grammer: "grammar",
+  becuase: "because",
+  becasue: "because",
+  beacuse: "because",
+  thier: "their",
+  freind: "friend",
+  buisness: "business",
+  calender: "calendar",
+  comming: "coming",
+  commitee: "committee",
+  completly: "completely",
+  experiance: "experience",
+  foriegn: "foreign",
+  fourty: "forty",
+  foward: "forward",
+  guarentee: "guarantee",
+  happend: "happened",
+  immediatly: "immediately",
+  intresting: "interesting",
+  knowlege: "knowledge",
+  maintainance: "maintenance",
+  mispell: "misspell",
+  ocassion: "occasion",
+  paralel: "parallel",
+  prefered: "preferred",
+  profesional: "professional",
+  realy: "really",
+  reccomend: "recommend",
+  refered: "referred",
+  similiar: "similar",
+  sincerly: "sincerely",
+  succesful: "successful",
+  suprise: "surprise",
+  truely: "truly",
+  unfortunatly: "unfortunately",
+  usefull: "useful",
+  writting: "writing",
 };
+
+const ENGLISH_COMMON_VOCAB = new Set([
+  ...Object.values(TYPOS_MAP).filter((w) => !w.includes(" ")),
+  "important", "different", "possible", "business", "document",
+  "meeting", "project", "system", "people", "because", "through",
+  "between", "example", "problem", "company", "service", "country",
+  "program", "student", "question", "already", "without", "another",
+  "however", "usually", "always", "before", "should", "would",
+  "could", "please", "thank", "thanks", "morning", "evening",
+  "message", "office", "report", "school", "family", "internet",
+  "website", "computer", "language", "english", "schedule", "status",
+  "hello", "apple", "outcome", "positive", "check", "update",
+]);
+
+const EN_INFLECTED = /(ing|ed|ly|ers|ies|tion|ment|ness)$/i;
 
 const VALID_SPELLING_SET = new Set(
   Object.values(TYPOS_MAP).filter((w) => !w.includes(" "))
@@ -309,6 +361,24 @@ export function analyzeEnglishText(text: string): EnglishAnalysisResult {
       continue;
     }
 
+    const group = CONTEXTUAL_GROUPS.find((g) => g.words.includes(lower));
+    if (group) {
+      findings.push({
+        id: `en-${idx++}`,
+        start,
+        end,
+        original,
+        suggestion: original,
+        status: "ambiguous",
+        category: "contextual",
+        ruleLabel: "Word Choice",
+        reason: group.reason,
+        testHint: group.hint,
+        lookupWord: lower.replace(/'[a-z]+$/, ""),
+      });
+      continue;
+    }
+
     if (VALID_SPELLING_SET.has(lower) || VALID_UNCOUNTABLE_SET.has(lower)) {
       findings.push({
         id: `en-${idx++}`,
@@ -326,21 +396,34 @@ export function analyzeEnglishText(text: string): EnglishAnalysisResult {
       continue;
     }
 
-    const group = CONTEXTUAL_GROUPS.find((g) => g.words.includes(lower));
-    if (group) {
-      findings.push({
-        id: `en-${idx++}`,
-        start,
-        end,
-        original,
-        suggestion: original,
-        status: "ambiguous",
-        category: "contextual",
-        ruleLabel: "Word Choice",
-        reason: group.reason,
-        testHint: group.hint,
-        lookupWord: lower.replace(/'[a-z]+$/, ""),
-      });
+    // 5. Fuzzy word correction for typos not in explicit map
+    const isCapitalizedMidSentence =
+      start > 0 &&
+      /^[A-Z]/.test(original) &&
+      !/[.!?]\s+$/.test(text.slice(0, start));
+
+    if (
+      !isCapitalizedMidSentence &&
+      !original.includes("'") &&
+      !EN_INFLECTED.test(lower)
+    ) {
+      const fuzzy = suggestWordCorrection(original, ENGLISH_COMMON_VOCAB);
+      if (fuzzy) {
+        const suggestion = preserveCase(original, fuzzy);
+        findings.push({
+          id: `en-${idx++}`,
+          start,
+          end,
+          original,
+          suggestion,
+          status: "incorrect",
+          category: "nonstandard",
+          ruleLabel: "Word Correction",
+          reason: `"${original}" looks misspelled. Did you mean "${suggestion}"?`,
+          testHint: `Suggested spelling correction: "${suggestion}".`,
+          lookupWord: fuzzy,
+        });
+      }
     }
   }
 

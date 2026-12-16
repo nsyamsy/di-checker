@@ -6,6 +6,7 @@ import {
   type DiFinding,
   type DiStatus,
 } from "./di-analyzer.ts";
+import { suggestWordCorrection } from "./word-correction.ts";
 
 export type RuleCategory =
   | DiCategory
@@ -174,6 +175,79 @@ const STANDARD_PHRASES = [
   "tanggung jawab",
   "tanda tangan",
 ];
+
+const INDONESIAN_TYPOS: Record<string, string> = {
+  yg: "yang",
+  dgn: "dengan",
+  utk: "untuk",
+  krn: "karena",
+  karna: "karena",
+  kareana: "karena",
+  dnegan: "dengan",
+  sdh: "sudah",
+  udah: "sudah",
+  blm: "belum",
+  tdk: "tidak",
+  nggak: "tidak",
+  ngga: "tidak",
+  gak: "tidak",
+  tsb: "tersebut",
+  dlm: "dalam",
+  kpd: "kepada",
+  skrg: "sekarang",
+  sekrang: "sekarang",
+  bnyk: "banyak",
+  smua: "semua",
+  sbg: "sebagai",
+  sprti: "seperti",
+  msh: "masih",
+  hrs: "harus",
+  mngkin: "mungkin",
+  slalu: "selalu",
+  bbrp: "beberapa",
+  bebeapa: "beberapa",
+  org: "orang",
+  gimana: "bagaimana",
+  bagaiman: "bagaimana",
+  kenapa: "mengapa",
+  sampe: "sampai",
+  pake: "pakai",
+  liat: "lihat",
+  emang: "memang",
+  sebelm: "sebelum",
+  setalh: "setelah",
+  perusahan: "perusahaan",
+  pemerintahaan: "pemerintahan",
+  masyrakat: "masyarakat",
+  kebijkan: "kebijakan",
+  informsi: "informasi",
+  komnikasi: "komunikasi",
+  dokumnet: "dokumen",
+  dokumn: "dokumen",
+  laproan: "laporan",
+  tangal: "tanggal",
+  mingu: "minggu",
+  seklah: "sekolah",
+  kantr: "kantor",
+  rumha: "rumah",
+};
+
+const INDONESIAN_COMMON_VOCAB = new Set([
+  ...TRACKED_STANDARD_SINGLE_WORDS,
+  "karena", "dengan", "untuk", "dalam", "kepada", "sekarang", "sebelum",
+  "setelah", "antara", "tersebut", "adalah", "bahwa", "dapat", "harus",
+  "sudah", "belum", "tidak", "masih", "selalu", "banyak", "semua",
+  "sebagai", "seperti", "beberapa", "orang", "bagaimana", "mengapa",
+  "sampai", "pakai", "lihat", "memang", "perusahaan", "pemerintah",
+  "masyarakat", "kebijakan", "informasi", "komunikasi", "koordinasi",
+  "konfirmasi", "verifikasi", "dokumen", "laporan", "tanggal", "minggu",
+  "bulan", "tahun", "sekolah", "kantor", "rumah", "komputer", "aplikasi",
+  "program", "bahasa", "indonesia", "jakarta", "bandung", "surabaya",
+  "pekerjaan", "kegiatan", "masalah", "solusi", "proses", "hasil",
+  "bagian", "tempat", "waktu", "surat", "pesan", "catatan", "rapat",
+]);
+
+const ID_AFFIXED_OR_PROPER = /^(me|ber|ter|pe|ke|se)[a-z]+|(kan|an|nya|ku|mu|lah|kah)$/i;
 
 function preserveInitialCase(original: string, target: string): string {
   const first = original[0];
@@ -408,6 +482,51 @@ export function analyzeIndonesianText(text: string): FullAnalysisResult {
         testHint: `Ejaan baku terverifikasi untuk penulisan formal.`,
         lookupWord: lower,
       });
+      continue;
+    }
+
+    // 5. Koreksi kata / salah ketik (typo & singkatan informal)
+    if (INDONESIAN_TYPOS[lower]) {
+      const suggestion = preserveInitialCase(original, INDONESIAN_TYPOS[lower]);
+      findings.push({
+        id: `extra-${extraIdx++}`,
+        start,
+        end,
+        original,
+        suggestion,
+        status: "incorrect",
+        category: "nonstandard",
+        ruleLabel: "Koreksi Kata",
+        reason: `"${original}" terdeteksi sebagai salah ketik atau singkatan informal. Perbaiki menjadi "${suggestion}".`,
+        testHint: `Gunakan kata lengkap dan baku "${suggestion}".`,
+        lookupWord: INDONESIAN_TYPOS[lower],
+      });
+      continue;
+    }
+
+    const isCapitalizedMidSentence =
+      start > 0 &&
+      /^[A-Z]/.test(original) &&
+      !/[.!?]\s+$/.test(text.slice(0, start));
+
+    if (!isCapitalizedMidSentence && !ID_AFFIXED_OR_PROPER.test(lower)) {
+      const fuzzy = suggestWordCorrection(original, INDONESIAN_COMMON_VOCAB);
+      if (fuzzy) {
+        const suggestion = preserveInitialCase(original, fuzzy);
+        findings.push({
+          id: `extra-${extraIdx++}`,
+          start,
+          end,
+          original,
+          suggestion,
+          status: "incorrect",
+          category: "nonstandard",
+          ruleLabel: "Koreksi Kata",
+          reason: `"${original}" kemungkinan salah ketik. Maksud Anda "${suggestion}"?`,
+          testHint: `Periksa kembali ejaan "${original}" → "${suggestion}".`,
+          lookupWord: fuzzy,
+        });
+      }
     }
   }
 

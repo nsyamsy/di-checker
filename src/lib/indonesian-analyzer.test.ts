@@ -36,4 +36,14 @@ describe("analyzeIndonesianText", () => {
     const result = analyzeIndonesianText("Kerumah dulu, lalu Ijin pulang.");
     assert.equal(result.correctedText, "Ke rumah dulu, lalu Izin pulang.");
   });
+
+  it("memperbaiki salah ketik (word correction) dan singkatan informal bahasa Indonesia", () => {
+    const result = analyzeIndonesianText(
+      "Dokumnet yg dikirim ke kantor komputre sudah sdh diterima."
+    );
+    assert.equal(
+      result.correctedText,
+      "Dokumen yang dikirim ke kantor komputer sudah sudah diterima."
+    );
+  });
 });

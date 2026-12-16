@@ -18,4 +18,14 @@ describe("analyzeEnglishText", () => {
     const result = analyzeEnglishText("Their report will affect the outcome.");
     assert.equal(result.summary.ambiguous, 2);
   });
+
+  it("corrects fuzzy English typos and repeated letters (word correction)", () => {
+    const result = analyzeEnglishText(
+      "This is an importnat documnt and helllo becuase of experiance."
+    );
+    assert.equal(
+      result.correctedText,
+      "This is an important document and hello because of experience."
+    );
+  });
 });
