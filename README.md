@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CekDi
 
-## Getting Started
+Aplikasi web berbasis Next.js (siap deploy ke Vercel) untuk memeriksa ketepatan penulisan **kata depan `di`** (dipisah) dan **awalan pasif `di-`** (digabung) dalam bahasa Indonesia sesuai kaidah **EYD V**.
 
-First, run the development server:
+## Fitur Utama
+
+- **Pemeriksaan Instan**: Mendeteksi kesalahan penulisan `di` pada kata tempat, posisi, arah, waktu, nama diri, maupun kata kerja pasif.
+- **Pratinjau Sorotan Interaktif**: Menandai temuan langsung di dalam teks dengan warna berbeda untuk status *Salah*, *Kontekstual*, dan *Tepat*.
+- **Perbaikan Otomatis & Selektif**: Mendukung penerapan seluruh perbaikan sekaligus atau memilih pisah/gabung untuk kata kontekstual (seperti `di balik` vs `dibalik`).
+- **Uji Kaidah EYD V**: Menampilkan alasan dan uji cepat (`ke`/`dari` untuk kata depan, `me-` untuk kata kerja pasif) pada setiap temuan.
+- **Berjalan Lokal di Peramban**: Analisis berjalan di sisi klien tanpa mengirim teks ke layanan eksternal.
+
+## Menjalankan Secara Lokal
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Buka `http://localhost:3000` di peramban.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pengujian & Build
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm test
+npm run lint
+npm run build
+```
 
-## Learn More
+## Deploy ke Vercel
 
-To learn more about Next.js, take a look at the following resources:
+Proyek ini menggunakan Next.js App Router tanpa konfigurasi tambahan:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Impor repositori ini di dashboard [Vercel](https://vercel.com), atau jalankan `npx vercel`.
+2. Vercel otomatis mendeteksi Next.js (`npm run build`).
