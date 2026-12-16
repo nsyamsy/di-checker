@@ -28,9 +28,10 @@ export default function RootLayout({
   return (
     <html
       lang="id"
+      suppressHydrationWarning
       className={`${plusJakarta.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#faf8f5] text-stone-900 font-sans">
+      <body className="min-h-full flex flex-col bg-[#faf8f5] text-stone-900 dark:bg-[#121110] dark:text-stone-100 font-sans transition-colors">
         {children}
       </body>
     </html>
