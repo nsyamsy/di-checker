@@ -1,0 +1,117 @@
+{
+  "version": "2026-12-16",
+  "cliches": [
+    {
+      "phrase": "di era digital saat ini",
+      "suggestion": "saat ini",
+      "reason": "Pembuka klise yang sering muncul di teks AI; langsung sebutkan konteks spesifiknya."
+    },
+    {
+      "phrase": "di era modern saat ini",
+      "suggestion": "saat ini",
+      "reason": "Pembuka umum yang tidak menambah informasi spesifik."
+    },
+    {
+      "phrase": "di dunia yang serba cepat",
+      "suggestion": "",
+      "reason": "Frasa pembuka klise khas terjemahan AI; pertimbangkan untuk langsung masuk ke inti kalimat."
+    },
+    {
+      "phrase": "dalam lanskap yang terus berkembang",
+      "suggestion": "",
+      "reason": "Terjemahan kaku dari 'in today's ever-evolving landscape' yang sering dipakai AI."
+    },
+    {
+      "phrase": "lebih dari sekadar",
+      "suggestion": "bukan hanya",
+      "reason": "Pola retorika klise ('more than just') yang sering diulang dalam tulisan AI."
+    },
+    {
+      "phrase": "mari kita selami lebih dalam",
+      "suggestion": "mari kita bahas",
+      "reason": "Terjemahan kaku dari 'let's dive deeper' khas teks AI."
+    },
+    {
+      "phrase": "mari kita telusuri",
+      "suggestion": "mari kita lihat",
+      "reason": "Ungkapan transisi yang sering dipakai AI untuk memulai subbab."
+    },
+    {
+      "phrase": "penting untuk dicatat bahwa",
+      "suggestion": "perlu diketahui,",
+      "reason": "Terjemahan literal dari 'it is important to note that'; buat lebih ringkas."
+    },
+    {
+      "phrase": "tidak dapat dipungkiri bahwa",
+      "suggestion": "",
+      "reason": "Frasa pengisi yang memperpanjang kalimat tanpa menambah makna."
+    },
+    {
+      "phrase": "tidak hanya itu,",
+      "suggestion": "selain itu,",
+      "reason": "Penghubung klise khas AI; ganti dengan penghubung yang lebih ringkas."
+    },
+    {
+      "phrase": "bukan rahasia lagi bahwa",
+      "suggestion": "",
+      "reason": "Klaim pembuka klise yang tidak spesifik."
+    },
+    {
+      "phrase": "pada akhirnya,",
+      "suggestion": "singkatnya,",
+      "reason": "Penutup paragraf generik ('at the end of the day') yang sering dipakai AI."
+    }
+  ],
+  "buzzwords": [
+    {
+      "word": "revolusioner",
+      "suggestion": "baru",
+      "reason": "Kata sifat berlebihan khas promosi AI; jelaskan keunggulan nyatanya secara spesifik."
+    },
+    {
+      "word": "mutakhir",
+      "suggestion": "terbaru",
+      "reason": "Buzzword yang sering dipakai AI tanpa bukti teknis."
+    },
+    {
+      "word": "holistik",
+      "suggestion": "menyeluruh",
+      "reason": "Istilah klise AI; gunakan padanan yang lebih konkret sesuai konteks."
+    },
+    {
+      "word": "komprehensif",
+      "suggestion": "lengkap",
+      "reason": "Kata sifat generik yang sering muncul berlebihan di tulisan AI."
+    },
+    {
+      "word": "transformatif",
+      "suggestion": "berdampak besar",
+      "reason": "Serapan klise AI; lebih baik sebutkan perubahan konkretnya."
+    },
+    {
+      "word": "mengubah permainan",
+      "suggestion": "berpengaruh besar",
+      "reason": "Terjemahan kaku dari 'game-changing' khas tulisan AI."
+    },
+    {
+      "word": "game-changer",
+      "suggestion": "terobosan",
+      "reason": "Istilah klise promosi AI."
+    },
+    {
+      "word": "memberdayakan",
+      "suggestion": "membantu",
+      "reason": "Terjemahan kaku dari 'empower' yang sangat sering dipakai teks AI."
+    },
+    {
+      "word": "solusi terbaik",
+      "suggestion": "pilihan",
+      "reason": "Klaim superlatif tanpa bukti terukur."
+    },
+    {
+      "word": "tanpa hambatan",
+      "suggestion": "lancar",
+      "reason": "Terjemahan dari 'seamless' yang sering muncul berlebihan di teks AI."
+    }
+  ]
+}

@@ -30,4 +30,10 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     description: "Kata seperti balik, kunci, dan daftar yang maknanya bergantung kalimat.",
     text: "Kunci cadangan ada di balik pot bunga, sedangkan pintu gudang sudah dikunci sejak sore. Nama peserta tercantum di daftar hadir dan berkasnya sudah di verifikasi.",
   },
+  {
+    id: "gaya-ai",
+    label: "Teks Gaya AI",
+    description: "Menguji deteksi frasa klise, buzzword, em dash, dan pola tulisan AI.",
+    text: "Di era digital saat ini, solusi revolusioner kami hadir — cepat, aman, dan andal untuk memberdayakan tim Anda secara holistik. Lebih dari sekadar alat biasa, platform ini dirancang tanpa hambatan.",
+  },
 ];

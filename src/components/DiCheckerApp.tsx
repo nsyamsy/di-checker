@@ -6,6 +6,10 @@ import {
   analyzeIndonesianText,
   type TextFinding,
 } from "@/lib/indonesian-analyzer";
+import {
+  analyzeAiSlopText,
+  type AiDensityLevel,
+} from "@/lib/ai-slop-analyzer";
 import { SAMPLE_PRESETS } from "@/lib/examples";
 import type { KbbiLookupResponse } from "@/app/api/kbbi/route";
 import {
@@ -25,11 +29,25 @@ import {
   TrashIcon,
 } from "@/components/Icons";
 
-type FilterTab = "all" | DiStatus;
+type FindingStatus = DiStatus | "ai";
+type FilterTab = "all" | FindingStatus;
 type ThemeMode = "light" | "dark";
 
+interface DisplayFinding {
+  id: string;
+  start: number;
+  end: number;
+  original: string;
+  suggestion: string;
+  status: FindingStatus;
+  ruleLabel: string;
+  reason: string;
+  testHint: string;
+  lookupWord: string;
+}
+
 const STATUS_BADGE: Record<
-  DiStatus,
+  FindingStatus,
   { label: string; badgeClass: string; highlightClass: string }
 > = {
   incorrect: {
@@ -53,13 +71,30 @@ const STATUS_BADGE: Record<
     highlightClass:
       "bg-emerald-100/80 text-emerald-950 border-b-2 border-emerald-600 hover:bg-emerald-200/80 dark:bg-emerald-950/80 dark:text-emerald-100 dark:border-emerald-400 dark:hover:bg-emerald-900/80",
   },
+  ai: {
+    label: "Gaya AI",
+    badgeClass:
+      "bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-950/70 dark:text-sky-200 dark:border-sky-800",
+    highlightClass:
+      "bg-sky-100 text-sky-950 border-b-2 border-sky-600 hover:bg-sky-200 dark:bg-sky-950/80 dark:text-sky-100 dark:border-sky-400 dark:hover:bg-sky-900/80",
+  },
 };
 
-function StatusIcon({ status }: { status: DiStatus }) {
+function StatusIcon({ status }: { status: FindingStatus }) {
   if (status === "incorrect") return <AlertCircleIcon className="h-3.5 w-3.5 shrink-0" />;
   if (status === "ambiguous") return <HelpCircleIcon className="h-3.5 w-3.5 shrink-0" />;
+  if (status === "ai") return <SearchIcon className="h-3.5 w-3.5 shrink-0" />;
   return <CheckCircleIcon className="h-3.5 w-3.5 shrink-0" />;
 }
+
+const AI_DENSITY_STYLE: Record<AiDensityLevel, string> = {
+  Rendah:
+    "border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200",
+  Sedang:
+    "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200",
+  Tinggi:
+    "border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200",
+};
 
 const THEME_EVENT = "cekbaku-theme-change";
 
@@ -94,6 +129,7 @@ export default function DiCheckerApp() {
   const [copied, setCopied] = useState(false);
   const [appliedNotice, setAppliedNotice] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
+  const [checkAiSlop, setCheckAiSlop] = useState(false);
 
   // State pencarian KBBI Daring (tanpa database)
   const [kbbiQuery, setKbbiQuery] = useState("");
@@ -118,11 +154,60 @@ export default function DiCheckerApp() {
   };
 
   const analysis = useMemo(() => analyzeIndonesianText(text), [text]);
+  const aiAnalysis = useMemo(
+    () => (checkAiSlop ? analyzeAiSlopText(text) : null),
+    [checkAiSlop, text]
+  );
+
+  const combinedFindings = useMemo<DisplayFinding[]>(() => {
+    const base: DisplayFinding[] = analysis.findings.map((f: TextFinding) => ({
+      id: f.id,
+      start: f.start,
+      end: f.end,
+      original: f.original,
+      suggestion: f.suggestion,
+      status: f.status,
+      ruleLabel: f.ruleLabel,
+      reason: f.reason,
+      testHint: f.testHint,
+      lookupWord: f.lookupWord,
+    }));
+
+    if (!aiAnalysis || aiAnalysis.findings.length === 0) return base;
+
+    const occupied = new Set<number>();
+    for (const item of base) {
+      for (let i = item.start; i < item.end; i++) occupied.add(i);
+    }
+
+    for (const aiItem of aiAnalysis.findings) {
+      let overlaps = false;
+      for (let i = aiItem.start; i < aiItem.end; i++) {
+        if (occupied.has(i)) {
+          overlaps = true;
+          break;
+        }
+      }
+      if (!overlaps) {
+        base.push({
+          ...aiItem,
+          status: "ai",
+        });
+      }
+    }
+
+    return base.sort((a, b) => a.start - b.start);
+  }, [analysis.findings, aiAnalysis]);
+
+  const aiCount = useMemo(
+    () => combinedFindings.filter((f) => f.status === "ai").length,
+    [combinedFindings]
+  );
 
   const filteredFindings = useMemo(() => {
-    if (filter === "all") return analysis.findings;
-    return analysis.findings.filter((item) => item.status === filter);
-  }, [analysis.findings, filter]);
+    if (filter === "all") return combinedFindings;
+    return combinedFindings.filter((item) => item.status === filter);
+  }, [combinedFindings, filter]);
 
   const wordCount = useMemo(() => {
     const trimmed = text.trim();
@@ -138,7 +223,7 @@ export default function DiCheckerApp() {
     setTimeout(() => setAppliedNotice(null), 3000);
   };
 
-  const handleReplaceSingle = (finding: TextFinding, replacement: string) => {
+  const handleReplaceSingle = (finding: DisplayFinding, replacement: string) => {
     const updated =
       text.slice(0, finding.start) + replacement + text.slice(finding.end);
     setText(updated);
@@ -212,7 +297,7 @@ export default function DiCheckerApp() {
       );
     }
 
-    if (analysis.findings.length === 0) {
+    if (combinedFindings.length === 0) {
       return (
         <p className="whitespace-pre-wrap leading-relaxed text-stone-800 dark:text-stone-200">
           {text}
@@ -223,7 +308,7 @@ export default function DiCheckerApp() {
     const segments: React.ReactNode[] = [];
     let cursor = 0;
 
-    for (const item of analysis.findings) {
+    for (const item of combinedFindings) {
       if (item.start < cursor) continue;
       if (item.start > cursor) {
         segments.push(
@@ -381,33 +466,64 @@ export default function DiCheckerApp() {
           </section>
         )}
 
-        {/* Bar contoh teks */}
+        {/* Bar contoh teks & toggle Cek Gaya AI */}
         <section aria-label="Contoh teks uji" className="mb-4 sm:mb-5">
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            {SAMPLE_PRESETS.map((preset) => {
-              const isActive = activePresetId === preset.id;
-              return (
-                <button
-                  key={preset.id}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => {
-                    setText(preset.text);
-                    setActivePresetId(preset.id);
-                    setSelectedId(null);
-                    setFilter("all");
-                  }}
-                  className={`min-h-[44px] rounded-md border px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${focusClass} ${
-                    isActive
-                      ? "border-stone-900 bg-stone-900 text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
-                      : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
-                  }`}
-                  title={preset.description}
-                >
-                  {preset.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {SAMPLE_PRESETS.map((preset) => {
+                const isActive = activePresetId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      setText(preset.text);
+                      setActivePresetId(preset.id);
+                      if (preset.id === "gaya-ai") {
+                        setCheckAiSlop(true);
+                      }
+                      setSelectedId(null);
+                      setFilter("all");
+                    }}
+                    className={`min-h-[44px] rounded-md border px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${focusClass} ${
+                      isActive
+                        ? "border-stone-900 bg-stone-900 text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
+                        : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+                    }`}
+                    title={preset.description}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <button
+              type="button"
+              role="switch"
+              aria-checked={checkAiSlop}
+              onClick={() => {
+                setCheckAiSlop((prev) => {
+                  const next = !prev;
+                  if (!next && filter === "ai") setFilter("all");
+                  return next;
+                });
+              }}
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors ${focusClass} ${
+                checkAiSlop
+                  ? "border-sky-700 bg-sky-700 text-white dark:border-sky-500 dark:bg-sky-600 dark:text-white"
+                  : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2.5 w-2.5 rounded-full ${
+                  checkAiSlop ? "bg-white" : "bg-stone-400 dark:bg-stone-500"
+                }`}
+              />
+              <span>Cek Gaya AI</span>
+            </button>
           </div>
         </section>
 
@@ -510,6 +626,12 @@ export default function DiCheckerApp() {
                     <CheckCircleIcon className="h-3.5 w-3.5" />
                     Tepat
                   </span>
+                  {checkAiSlop && (
+                    <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-300">
+                      <SearchIcon className="h-3.5 w-3.5" />
+                      Gaya AI
+                    </span>
+                  )}
                 </div>
               </div>
               {renderHighlightedText()}
@@ -663,6 +785,17 @@ export default function DiCheckerApp() {
                 </div>
               </div>
 
+              {checkAiSlop && aiAnalysis && text.trim() && (
+                <div
+                  className={`mt-3 flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-xs font-medium ${
+                    AI_DENSITY_STYLE[aiAnalysis.density]
+                  }`}
+                >
+                  <span>Indikasi Gaya AI: {aiAnalysis.density}</span>
+                  <span className="font-mono">{aiCount} pola terdeteksi</span>
+                </div>
+              )}
+
               {/* Filter tab */}
               <div
                 role="tablist"
@@ -671,7 +804,7 @@ export default function DiCheckerApp() {
               >
                 {(
                   [
-                    { key: "all", label: `Semua (${analysis.summary.total})` },
+                    { key: "all", label: `Semua (${combinedFindings.length})` },
                     {
                       key: "incorrect",
                       label: `Salah (${analysis.summary.incorrect})`,
@@ -684,6 +817,9 @@ export default function DiCheckerApp() {
                       key: "correct",
                       label: `Tepat (${analysis.summary.correct})`,
                     },
+                    ...(checkAiSlop
+                      ? [{ key: "ai" as const, label: `Gaya AI (${aiCount})` }]
+                      : []),
                   ] as const
                 ).map((tab) => {
                   const active = filter === tab.key;
@@ -712,7 +848,7 @@ export default function DiCheckerApp() {
                   <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 p-6 text-center text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-400">
                     Tempel atau ketik kalimat bahasa Indonesia untuk mulai memeriksa ejaan dan imbuhan.
                   </div>
-                ) : analysis.findings.length === 0 ? (
+                ) : combinedFindings.length === 0 ? (
                   <div className="rounded-md border border-dashed border-stone-300 bg-stone-50 p-6 text-center text-sm text-stone-600 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-400">
                     Tidak ditemukan pelanggaran aturan pada teks ini.
                   </div>
@@ -809,6 +945,23 @@ export default function DiCheckerApp() {
                                 Gabung ({joinedVariant})
                               </button>
                             </>
+                          )}
+
+                          {item.status === "ai" && item.suggestion !== item.original && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleReplaceSingle(item, item.suggestion)
+                              }
+                              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded border border-sky-700 bg-sky-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-sky-800 dark:border-sky-500 dark:bg-sky-600 dark:hover:bg-sky-700 ${focusClass}`}
+                            >
+                              <CheckIcon className="h-3.5 w-3.5 shrink-0" />
+                              <span>
+                                {item.suggestion
+                                  ? `Ganti ke "${item.suggestion}"`
+                                  : "Hapus frasa klise"}
+                              </span>
+                            </button>
                           )}
 
                           <button
