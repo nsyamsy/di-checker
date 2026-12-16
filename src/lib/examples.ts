@@ -10,7 +10,7 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     id: "campuran-lengkap",
     label: "Teks Campuran",
     description: "Menguji kata depan di/ke, peluluhan K-T-S-P, dan kata tidak baku sekaligus.",
-    text: "Analisa resiko ini sudah di simpan diruang arsip dan akan dikirim keJakarta. Hal ini sangat mempengaruhi aktifitas tim saat mensukseskan acara.",
+    text: "Analisa resiko ini sudah di simpan diruang arsip dan dikirim keJakarta. Hal ini sangat mempengaruhi aktifitas tim saat mensukseskan acara.",
   },
   {
     id: "email-kantor",
@@ -35,5 +35,26 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
     label: "Contoh Teks AI",
     description: "Menguji deteksi frasa klise, kata klise, em dash, dan pola tulisan AI.",
     text: "Di era digital saat ini, solusi revolusioner kami hadir — cepat, aman, dan andal untuk memberdayakan tim Anda secara holistik. Lebih dari sekadar alat biasa, platform ini dirancang tanpa hambatan.",
+  },
+];
+
+export const ENGLISH_PRESETS: SamplePreset[] = [
+  {
+    id: "en-mixed",
+    label: "Mixed Grammar",
+    description: "Tests spelling, articles, prepositions, uncountables, and redundancies.",
+    text: "We will discuss about the informations in Monday. Please recieve a apple untill tommorow and return back the form.",
+  },
+  {
+    id: "en-homophones",
+    label: "Word Choice",
+    description: "Tests contextual pairs such as their/there, your/you're, and affect/effect.",
+    text: "Their team will check if your report has a positive effect on there schedule, then update its status.",
+  },
+  {
+    id: "en-ai",
+    label: "English AI Sample",
+    description: "Tests English AI clichés, buzzwords, em dash, and triplet patterns.",
+    text: "In today's fast-paced world, let's delve into our revolutionary platform — fast, reliable, and seamless to empower your team.",
   },
 ];

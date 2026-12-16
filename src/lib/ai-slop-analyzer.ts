@@ -1,4 +1,7 @@
-import rulesData from "../data/ai-slop-rules.json" with { type: "json" };
+import rulesId from "../data/ai-slop-rules.json" with { type: "json" };
+import rulesEn from "../data/ai-slop-rules-en.json" with { type: "json" };
+
+export type AnalyzerLang = "id" | "en";
 
 export interface AiSlopFinding {
   id: string;
@@ -37,11 +40,16 @@ function preserveCase(original: string, target: string): string {
  * Menganalisis pola tulisan yang sering menjadi ciri "AI slop"
  * (tanda baca em dash, frasa klise, buzzword, pola triplet, dan daftar simetris).
  */
-export function analyzeAiSlopText(text: string): AiSlopResult {
+export function analyzeAiSlopText(
+  text: string,
+  lang: AnalyzerLang = "id"
+): AiSlopResult {
   const trimmed = text.trim();
   if (!trimmed) {
     return { findings: [], density: "Rendah", wordCount: 0 };
   }
+
+  const rulesData = lang === "en" ? rulesEn : rulesId;
 
   const wordCount = trimmed.split(/\s+/).length;
   const findings: AiSlopFinding[] = [];
@@ -131,8 +139,11 @@ export function analyzeAiSlopText(text: string): AiSlopResult {
     }
   }
 
-  // 4. Pola tiga kata sifat/benda sekaligus ("cepat, aman, dan andal")
-  const tripletRegex = /\b([A-Za-zÀ-ÿ]+),\s+([A-Za-zÀ-ÿ]+),\s+dan\s+([A-Za-zÀ-ÿ]+)\b/gi;
+  // 4. Pola tiga kata sifat/benda sekaligus ("cepat, aman, dan andal" / "fast, safe, and reliable")
+  const tripletRegex =
+    lang === "en"
+      ? /\b([A-Za-z]+),\s+([A-Za-z]+),?\s+and\s+([A-Za-z]+)\b/gi
+      : /\b([A-Za-zÀ-ÿ]+),\s+([A-Za-zÀ-ÿ]+),\s+dan\s+([A-Za-zÀ-ÿ]+)\b/gi;
   while ((m = tripletRegex.exec(text)) !== null) {
     const start = m.index;
     const end = start + m[0].length;

@@ -6,11 +6,13 @@ import {
   analyzeIndonesianText,
   type TextFinding,
 } from "@/lib/indonesian-analyzer";
+import { analyzeEnglishText } from "@/lib/english-analyzer";
 import {
   analyzeAiSlopText,
   type AiDensityLevel,
+  type AnalyzerLang,
 } from "@/lib/ai-slop-analyzer";
-import { SAMPLE_PRESETS } from "@/lib/examples";
+import { ENGLISH_PRESETS, SAMPLE_PRESETS } from "@/lib/examples";
 import type { KbbiLookupResponse } from "@/app/api/kbbi/route";
 import {
   AlertCircleIcon,
@@ -121,6 +123,7 @@ function getThemeServerSnapshot(): ThemeMode {
 }
 
 export default function DiCheckerApp() {
+  const [lang, setLang] = useState<AnalyzerLang>("id");
   const [text, setText] = useState<string>(SAMPLE_PRESETS[0].text);
   const [activePresetId, setActivePresetId] = useState<string | null>(
     SAMPLE_PRESETS[0].id
@@ -154,10 +157,37 @@ export default function DiCheckerApp() {
     window.dispatchEvent(new Event(THEME_EVENT));
   };
 
-  const analysis = useMemo(() => analyzeIndonesianText(text), [text]);
+  const isEn = lang === "en";
+  const presets = isEn ? ENGLISH_PRESETS : SAMPLE_PRESETS;
+
+  const handleSwitchLang = (nextLang: AnalyzerLang) => {
+    if (nextLang === lang) return;
+    const prevPresets = lang === "en" ? ENGLISH_PRESETS : SAMPLE_PRESETS;
+    const nextPresets = nextLang === "en" ? ENGLISH_PRESETS : SAMPLE_PRESETS;
+    const isUsingPreset =
+      !text.trim() || prevPresets.some((p) => p.text === text);
+
+    setLang(nextLang);
+    if (isUsingPreset) {
+      setText(nextPresets[0].text);
+      setActivePresetId(nextPresets[0].id);
+    } else {
+      setActivePresetId(null);
+    }
+    setSelectedId(null);
+    setFilter("all");
+    setKbbiQuery("");
+    setKbbiResult(null);
+    setKbbiError(null);
+  };
+
+  const analysis = useMemo(
+    () => (isEn ? analyzeEnglishText(text) : analyzeIndonesianText(text)),
+    [isEn, text]
+  );
   const aiAnalysis = useMemo(
-    () => (checkAiSlop ? analyzeAiSlopText(text) : null),
-    [checkAiSlop, text]
+    () => (checkAiSlop ? analyzeAiSlopText(text, lang) : null),
+    [checkAiSlop, lang, text]
   );
 
   const combinedFindings = useMemo<DisplayFinding[]>(() => {
@@ -255,7 +285,11 @@ export default function DiCheckerApp() {
   const lookupKbbi = async (wordToSearch: string) => {
     const clean = wordToSearch.trim().toLowerCase();
     if (!clean) {
-      setKbbiError("Masukkan kata yang ingin diperiksa di KBBI.");
+      setKbbiError(
+        isEn
+          ? "Enter an English word to look up."
+          : "Masukkan kata yang ingin diperiksa di KBBI."
+      );
       setKbbiResult(null);
       return;
     }
@@ -265,16 +299,23 @@ export default function DiCheckerApp() {
     setKbbiError(null);
 
     try {
-      const res = await fetch(`/api/kbbi?kata=${encodeURIComponent(clean)}`);
+      const endpoint = isEn
+        ? `/api/dictionary?word=${encodeURIComponent(clean)}`
+        : `/api/kbbi?kata=${encodeURIComponent(clean)}`;
+      const res = await fetch(endpoint);
       const data = await res.json();
       if (!res.ok) {
-        setKbbiError(data.error || "Permintaan tidak valid.");
+        setKbbiError(data.error || (isEn ? "Invalid request." : "Permintaan tidak valid."));
         setKbbiResult(null);
       } else {
         setKbbiResult(data as KbbiLookupResponse);
       }
     } catch {
-      setKbbiError("Gagal terhubung ke layanan pemeriksa KBBI.");
+      setKbbiError(
+        isEn
+          ? "Failed to connect to the dictionary service."
+          : "Gagal terhubung ke layanan pemeriksa KBBI."
+      );
       setKbbiResult(null);
     } finally {
       setKbbiLoading(false);
@@ -350,7 +391,7 @@ export default function DiCheckerApp() {
   return (
     <div className="min-h-screen flex flex-col">
       <header className="border-b border-stone-200 bg-white dark:border-stone-800 dark:bg-stone-950">
-        <div className="mx-auto flex w-full max-w-6xl items-start justify-between gap-3 px-4 py-3.5 sm:items-center sm:px-6 sm:py-4">
+        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 py-3.5 sm:px-6 sm:py-4">
           <div className="flex items-center gap-2.5">
             <CekBakuLogo className="h-9 w-9 shrink-0" />
             <h1 className="text-xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
@@ -358,7 +399,49 @@ export default function DiCheckerApp() {
             </h1>
           </div>
 
-          <nav aria-label="Navigasi utama" className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <nav
+            aria-label="Navigasi utama"
+            className="flex w-full flex-wrap items-center justify-between gap-1.5 sm:w-auto sm:justify-end sm:gap-2"
+          >
+            <div
+              role="radiogroup"
+              aria-label="Pilih bahasa pemeriksaan"
+              className="relative inline-grid grid-cols-2 items-center rounded-md border border-stone-300 bg-stone-100 p-0.5 dark:border-stone-700 dark:bg-stone-900"
+            >
+              <span
+                aria-hidden="true"
+                className={`pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)] rounded bg-white shadow-xs transition-transform duration-200 dark:bg-stone-700 ${
+                  isEn ? "translate-x-full" : "translate-x-0"
+                }`}
+              />
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!isEn}
+                onClick={() => handleSwitchLang("id")}
+                className={`relative z-10 min-h-[38px] px-2.5 text-xs font-bold tracking-wide transition-colors ${focusClass} ${
+                  !isEn
+                    ? "text-stone-900 dark:text-white"
+                    : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200"
+                }`}
+              >
+                ID
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isEn}
+                onClick={() => handleSwitchLang("en")}
+                className={`relative z-10 min-h-[38px] px-2.5 text-xs font-bold tracking-wide transition-colors ${focusClass} ${
+                  isEn
+                    ? "text-stone-900 dark:text-white"
+                    : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200"
+                }`}
+              >
+                EN
+              </button>
+            </div>
+
             <button
               type="button"
               role="switch"
@@ -417,9 +500,15 @@ export default function DiCheckerApp() {
               ) : (
                 <BookOpenIcon className="h-4 w-4 shrink-0" />
               )}
-              <span className="sm:hidden">{showGuide ? "Tutup" : "Panduan"}</span>
+              <span className="sm:hidden">{showGuide ? (isEn ? "Close" : "Tutup") : (isEn ? "Guide" : "Panduan")}</span>
               <span className="hidden sm:inline">
-                {showGuide ? "Tutup Panduan EYD V" : "Panduan Singkat EYD V"}
+                {showGuide
+                  ? isEn
+                    ? "Close Guide"
+                    : "Tutup Panduan EYD V"
+                  : isEn
+                    ? "Grammar Guide"
+                    : "Panduan Singkat EYD V"}
               </span>
             </button>
           </nav>
@@ -434,70 +523,120 @@ export default function DiCheckerApp() {
             className="mb-5 rounded-lg border border-stone-200 bg-white p-4 shadow-xs sm:mb-6 sm:p-5 dark:border-stone-800 dark:bg-stone-900"
           >
             <h2 className="text-base font-bold text-stone-900 dark:text-stone-100">
-              Panduan Ringkas Kaidah EYD V
+              {isEn ? "Quick English Grammar & Spelling Guide" : "Panduan Ringkas Kaidah EYD V"}
             </h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
-                <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                  1. Kata Depan (Dipisah)
-                </h3>
-                <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
-                  <code className="font-mono">di</code> dan{" "}
-                  <code className="font-mono">ke</code> untuk tempat, arah, atau waktu ditulis terpisah.
-                </p>
-                <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
-                  di rumah, ke Jakarta, di atas
-                </p>
+            {isEn ? (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
+                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    1. Articles (a / an)
+                  </h3>
+                  <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
+                    Use <code className="font-mono">an</code> before vowel sounds and{" "}
+                    <code className="font-mono">a</code> before consonant sounds.
+                  </p>
+                  <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
+                    an apple, an hour, a university
+                  </p>
+                </div>
+                <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
+                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    2. Prepositions &amp; Redundancy
+                  </h3>
+                  <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
+                    Days use <code className="font-mono">on</code>. Avoid redundant pairs.
+                  </p>
+                  <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
+                    on Monday, discuss, return
+                  </p>
+                </div>
+                <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
+                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    3. Uncountable Nouns
+                  </h3>
+                  <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
+                    Uncountable nouns do not take a plural <code className="font-mono">-s</code>.
+                  </p>
+                  <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
+                    information, advice, equipment
+                  </p>
+                </div>
+                <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
+                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    4. Word Choice
+                  </h3>
+                  <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
+                    Check homophones carefully in context.
+                  </p>
+                  <p className="mt-2 font-mono text-xs text-amber-800 dark:text-amber-300">
+                    their / there, affect / effect
+                  </p>
+                </div>
               </div>
+            ) : (
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
+                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    1. Kata Depan (Dipisah)
+                  </h3>
+                  <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
+                    <code className="font-mono">di</code> dan{" "}
+                    <code className="font-mono">ke</code> untuk tempat, arah, atau waktu ditulis terpisah.
+                  </p>
+                  <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
+                    di rumah, ke Jakarta, di atas
+                  </p>
+                </div>
 
-              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
-                <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                  2. Awalan Pasif (Digabung)
-                </h3>
-                <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
-                  Awalan <code className="font-mono">di-</code> pada kata kerja pasif (uji: ubah ke{" "}
-                  <code className="font-mono">me-</code>) ditulis serangkai.
-                </p>
-                <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
-                  dimakan, disimpan, diperiksa
-                </p>
-              </div>
+                <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
+                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    2. Awalan Pasif (Digabung)
+                  </h3>
+                  <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
+                    Awalan <code className="font-mono">di-</code> pada kata kerja pasif (uji: ubah ke{" "}
+                    <code className="font-mono">me-</code>) ditulis serangkai.
+                  </p>
+                  <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
+                    dimakan, disimpan, diperiksa
+                  </p>
+                </div>
 
-              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
-                <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                  3. Peluluhan K-T-S-P
-                </h3>
-                <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
-                  Kata dasar berawalan k/t/s/p + vokal luluh saat bertemu{" "}
-                  <code className="font-mono">meN-</code> atau{" "}
-                  <code className="font-mono">peN-</code>.
-                </p>
-                <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
-                  memengaruhi, menyukseskan
-                </p>
-              </div>
+                <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
+                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    3. Peluluhan K-T-S-P
+                  </h3>
+                  <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
+                    Kata dasar berawalan k/t/s/p + vokal luluh saat bertemu{" "}
+                    <code className="font-mono">meN-</code> atau{" "}
+                    <code className="font-mono">peN-</code>.
+                  </p>
+                  <p className="mt-2 font-mono text-xs text-emerald-800 dark:text-emerald-300">
+                    memengaruhi, menyukseskan
+                  </p>
+                </div>
 
-              <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
-                <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                  4. Kata Baku &amp; Konteks
-                </h3>
-                <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
-                  Gunakan ejaan baku KBBI dan perhatikan kata kontekstual seperti{" "}
-                  <code className="font-mono">di balik</code> vs{" "}
-                  <code className="font-mono">dibalik</code>.
-                </p>
-                <p className="mt-2 font-mono text-xs text-amber-800 dark:text-amber-300">
-                  analisis, risiko, izin, praktik
-                </p>
+                <div className="rounded-md border border-stone-200 bg-stone-50 p-3.5 dark:border-stone-800 dark:bg-stone-950">
+                  <h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    4. Kata Baku &amp; Konteks
+                  </h3>
+                  <p className="mt-1.5 text-sm text-stone-700 dark:text-stone-300">
+                    Gunakan ejaan baku KBBI dan perhatikan kata kontekstual seperti{" "}
+                    <code className="font-mono">di balik</code> vs{" "}
+                    <code className="font-mono">dibalik</code>.
+                  </p>
+                  <p className="mt-2 font-mono text-xs text-amber-800 dark:text-amber-300">
+                    analisis, risiko, izin, praktik
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
           </section>
         )}
 
         {/* Bar contoh teks */}
         <section aria-label="Contoh teks uji" className="mb-4 sm:mb-5">
           <div className="flex flex-wrap items-center gap-2">
-            {SAMPLE_PRESETS.map((preset) => {
+            {presets.map((preset) => {
               const isActive = activePresetId === preset.id;
               return (
                 <button
@@ -507,7 +646,7 @@ export default function DiCheckerApp() {
                   onClick={() => {
                     setText(preset.text);
                     setActivePresetId(preset.id);
-                    if (preset.id === "gaya-ai") {
+                    if (preset.id === "gaya-ai" || preset.id === "en-ai") {
                       setCheckAiSlop(true);
                     }
                     setSelectedId(null);
@@ -643,12 +782,12 @@ export default function DiCheckerApp() {
               className="rounded-lg border border-stone-200 bg-white p-4 shadow-xs sm:p-5 dark:border-stone-800 dark:bg-stone-900"
             >
               <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                Cek Kata di KBBI Daring
+                {isEn ? "English Dictionary" : "Cek Kata di KBBI Daring"}
               </h2>
 
               <form onSubmit={handleKbbiSubmit} className="mt-3 flex flex-wrap gap-2">
                 <label htmlFor="kbbi-input" className="sr-only">
-                  Kata yang ingin dicek di KBBI
+                  {isEn ? "Word to look up in English dictionary" : "Kata yang ingin dicek di KBBI"}
                 </label>
                 <div className="relative min-w-0 flex-1">
                   <input
@@ -656,7 +795,11 @@ export default function DiCheckerApp() {
                     type="text"
                     value={kbbiQuery}
                     onChange={(e) => setKbbiQuery(e.target.value)}
-                    placeholder="Ketik satu kata, mis. analisis atau memengaruhi"
+                    placeholder={
+                      isEn
+                        ? "Type one word, e.g. receive or affect"
+                        : "Ketik satu kata, mis. analisis atau memengaruhi"
+                    }
                     className="min-h-[44px] w-full rounded-md border border-stone-300 bg-stone-50 pl-3 pr-10 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-300 dark:focus:bg-stone-950"
                   />
                   {kbbiQuery && (
@@ -681,7 +824,15 @@ export default function DiCheckerApp() {
                   className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md bg-stone-900 px-4 py-2 text-sm font-semibold text-white hover:bg-stone-800 disabled:opacity-60 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 ${focusClass}`}
                 >
                   <SearchIcon className="h-4 w-4 shrink-0" />
-                  <span>{kbbiLoading ? "Mencari..." : "Cek KBBI"}</span>
+                  <span>
+                    {kbbiLoading
+                      ? isEn
+                        ? "Searching..."
+                        : "Mencari..."
+                      : isEn
+                        ? "Look Up"
+                        : "Cek KBBI"}
+                  </span>
                 </button>
               </form>
 
@@ -721,7 +872,7 @@ export default function DiCheckerApp() {
                       rel="noopener noreferrer"
                       className={`inline-flex min-h-[44px] items-center gap-1 text-xs font-semibold text-stone-800 underline hover:text-stone-950 dark:text-stone-200 dark:hover:text-white ${focusClass}`}
                     >
-                      <span>Buka KBBI Daring</span>
+                      <span>{isEn ? "Open Cambridge" : "Buka KBBI Daring"}</span>
                       <ExternalLinkIcon className="h-3.5 w-3.5" />
                     </a>
                   </div>
@@ -922,7 +1073,7 @@ export default function DiCheckerApp() {
                             </button>
                           )}
 
-                          {item.status === "ambiguous" && (
+                          {item.status === "ambiguous" && !isEn && (
                             <>
                               <button
                                 type="button"
@@ -975,7 +1126,9 @@ export default function DiCheckerApp() {
                             className={`inline-flex min-h-[44px] items-center gap-1.5 rounded border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-300 dark:hover:bg-stone-800 ${focusClass}`}
                           >
                             <SearchIcon className="h-3.5 w-3.5 shrink-0" />
-                            <span>Cek KBBI ({item.lookupWord})</span>
+                            <span>
+                              {isEn ? "Dictionary" : "Cek KBBI"} ({item.lookupWord})
+                            </span>
                           </button>
                         </div>
                       </article>
