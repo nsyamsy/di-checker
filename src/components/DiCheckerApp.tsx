@@ -528,14 +528,31 @@ export default function DiCheckerApp() {
                 <label htmlFor="kbbi-input" className="sr-only">
                   Kata yang ingin dicek di KBBI
                 </label>
-                <input
-                  id="kbbi-input"
-                  type="text"
-                  value={kbbiQuery}
-                  onChange={(e) => setKbbiQuery(e.target.value)}
-                  placeholder="Ketik satu kata, mis. analisis atau memengaruhi"
-                  className="min-h-[44px] min-w-0 flex-1 rounded-md border border-stone-300 bg-stone-50 px-3 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-300 dark:focus:bg-stone-950"
-                />
+                <div className="relative min-w-0 flex-1">
+                  <input
+                    id="kbbi-input"
+                    type="text"
+                    value={kbbiQuery}
+                    onChange={(e) => setKbbiQuery(e.target.value)}
+                    placeholder="Ketik satu kata, mis. analisis atau memengaruhi"
+                    className="min-h-[44px] w-full rounded-md border border-stone-300 bg-stone-50 pl-3 pr-10 text-sm text-stone-900 placeholder:text-stone-400 focus:border-stone-900 focus:bg-white focus:outline-none dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100 dark:placeholder:text-stone-500 dark:focus:border-stone-300 dark:focus:bg-stone-950"
+                  />
+                  {kbbiQuery && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setKbbiQuery("");
+                        setKbbiResult(null);
+                        setKbbiError(null);
+                      }}
+                      aria-label="Hapus kata pencarian KBBI"
+                      title="Hapus kata"
+                      className={`absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded text-stone-500 hover:bg-stone-200 hover:text-stone-800 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-stone-100 ${focusClass}`}
+                    >
+                      <CloseIcon className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
                 <button
                   type="submit"
                   disabled={kbbiLoading}
