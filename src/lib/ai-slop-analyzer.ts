@@ -70,7 +70,7 @@ export function analyzeAiSlopText(text: string): AiSlopResult {
       end,
       original: m[0],
       suggestion: ", ",
-      ruleLabel: "Tanda Baca AI",
+      ruleLabel: "Em Dash (AI)",
       reason:
         "Penggunaan em dash (—) berulang sering menjadi ciri teks hasil AI; gunakan koma, titik, atau tanda kurung.",
       testHint: "Ganti em dash (—) dengan koma (,) atau pisahkan menjadi dua kalimat.",
@@ -96,7 +96,7 @@ export function analyzeAiSlopText(text: string): AiSlopResult {
         end,
         original: m[0],
         suggestion,
-        ruleLabel: "Frasa Klise AI",
+        ruleLabel: "Frasa Klise",
         reason: item.reason,
         testHint: suggestion
           ? `Pertimbangkan ganti dengan "${suggestion}" atau tulis lebih spesifik.`
@@ -122,7 +122,7 @@ export function analyzeAiSlopText(text: string): AiSlopResult {
         end,
         original: m[0],
         suggestion,
-        ruleLabel: "Buzzword AI",
+        ruleLabel: "Kata Klise",
         reason: item.reason,
         testHint: `Ganti dengan kata yang lebih konkret, misalnya "${suggestion}".`,
         lookupWord: item.word.split(/[\s-]+/)[0].toLowerCase(),
@@ -144,7 +144,7 @@ export function analyzeAiSlopText(text: string): AiSlopResult {
       end,
       original: m[0],
       suggestion: m[0],
-      ruleLabel: "Pola Triplet AI",
+      ruleLabel: "Pola Tiga Kata",
       reason:
         "Pola tiga kata berurutan ('A, B, dan C') sangat sering dipakai AI; pastikan ketiganya benar-benar perlu dan bukan pengisi.",
       testHint: "Pilih 1–2 sifat yang paling spesifik atau beri contoh nyatanya.",
@@ -173,7 +173,7 @@ export function analyzeAiSlopText(text: string): AiSlopResult {
         end: bm.end,
         original: bm.original,
         suggestion: bm.original,
-        ruleLabel: "Format Daftar AI",
+        ruleLabel: "Format Daftar Kaku",
         reason:
           "Format daftar berulang '**Judul**: penjelasan' di banyak poin sekaligus merupakan ciri khas keluaran AI.",
         testHint: "Variasikan struktur paragraf atau gabungkan menjadi kalimat alami.",

@@ -32,8 +32,8 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
   },
   {
     id: "gaya-ai",
-    label: "Teks Gaya AI",
-    description: "Menguji deteksi frasa klise, buzzword, em dash, dan pola tulisan AI.",
+    label: "Contoh Teks AI",
+    description: "Menguji deteksi frasa klise, kata klise, em dash, dan pola tulisan AI.",
     text: "Di era digital saat ini, solusi revolusioner kami hadir — cepat, aman, dan andal untuk memberdayakan tim Anda secara holistik. Lebih dari sekadar alat biasa, platform ini dirancang tanpa hambatan.",
   },
 ];

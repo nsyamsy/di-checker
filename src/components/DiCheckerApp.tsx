@@ -73,7 +73,7 @@ const STATUS_BADGE: Record<
       "bg-emerald-100/80 text-emerald-950 border-b-2 border-emerald-600 hover:bg-emerald-200/80 dark:bg-emerald-950/80 dark:text-emerald-100 dark:border-emerald-400 dark:hover:bg-emerald-900/80",
   },
   ai: {
-    label: "Gaya AI",
+    label: "Indikasi AI",
     badgeClass:
       "bg-sky-100 text-sky-900 border-sky-300 dark:bg-sky-950/70 dark:text-sky-200 dark:border-sky-800",
     highlightClass:
@@ -363,11 +363,11 @@ export default function DiCheckerApp() {
               type="button"
               role="switch"
               aria-checked={checkAiSlop}
-              aria-label="Deteksi gaya penulisan AI"
+              aria-label="Deteksi indikasi tulisan AI"
               title={
                 checkAiSlop
-                  ? "Nonaktifkan deteksi gaya AI"
-                  : "Aktifkan deteksi gaya AI"
+                  ? "Nonaktifkan Cek AI"
+                  : "Aktifkan Cek AI"
               }
               onClick={() => {
                 setCheckAiSlop((prev) => {
@@ -383,8 +383,7 @@ export default function DiCheckerApp() {
               }`}
             >
               <ScanTextIcon className="h-4 w-4 shrink-0" />
-              <span className="sm:hidden">AI</span>
-              <span className="hidden sm:inline">Gaya AI</span>
+              <span>Cek AI</span>
             </button>
 
             <button
@@ -630,7 +629,7 @@ export default function DiCheckerApp() {
                   {checkAiSlop && (
                     <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-300">
                       <SearchIcon className="h-3.5 w-3.5" />
-                      Gaya AI
+                      Indikasi AI
                     </span>
                   )}
                 </div>
@@ -792,7 +791,7 @@ export default function DiCheckerApp() {
                     AI_DENSITY_STYLE[aiAnalysis.density]
                   }`}
                 >
-                  <span>Indikasi Gaya AI: {aiAnalysis.density}</span>
+                  <span>Indikasi Tulisan AI: {aiAnalysis.density}</span>
                   <span className="font-mono">{aiCount} pola terdeteksi</span>
                 </div>
               )}
@@ -819,7 +818,7 @@ export default function DiCheckerApp() {
                       label: `Tepat (${analysis.summary.correct})`,
                     },
                     ...(checkAiSlop
-                      ? [{ key: "ai" as const, label: `Gaya AI (${aiCount})` }]
+                      ? [{ key: "ai" as const, label: `Indikasi AI (${aiCount})` }]
                       : []),
                   ] as const
                 ).map((tab) => {
