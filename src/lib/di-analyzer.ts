@@ -217,7 +217,7 @@ function stripPronounSuffix(word: string): string {
   return word.replace(/(nya|ku|mu)$/, "");
 }
 
-function isLikelyPrepositionTarget(rawNextWord: string): boolean {
+export function isLikelyPrepositionTarget(rawNextWord: string): boolean {
   const lower = rawNextWord.toLowerCase();
   if (PREPOSITION_TARGETS.has(lower)) return true;
 

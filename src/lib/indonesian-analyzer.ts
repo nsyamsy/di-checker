@@ -1,5 +1,6 @@
 import {
   analyzeDiText,
+  isLikelyPrepositionTarget,
   type AnalysisSummary,
   type DiCategory,
   type DiFinding,
@@ -86,6 +87,11 @@ const KTSP_AFFIX_MAP: Record<string, { fix: string; base: string }> = {
   pengrusakan: { fix: "perusakan", base: "rusak" },
 };
 
+const VALID_KTSP_MAP: Record<string, string> = {};
+for (const { fix, base } of Object.values(KTSP_AFFIX_MAP)) {
+  VALID_KTSP_MAP[fix] = base;
+}
+
 const NONSTANDARD_WORDS: Record<string, string> = {
   analisa: "analisis",
   aktifitas: "aktivitas",
@@ -157,6 +163,18 @@ const NONSTANDARD_WORDS: Record<string, string> = {
   tandatangan: "tanda tangan",
 };
 
+// Bentuk baku satu kata yang juga dilacak sebagai "Tepat" (kecuali kata umum seperti "ubah" / "pikir" yang terlalu sering)
+const TRACKED_STANDARD_SINGLE_WORDS = new Set(
+  Object.values(NONSTANDARD_WORDS).filter((w) => !w.includes(" "))
+);
+
+const STANDARD_PHRASES = [
+  "terima kasih",
+  "kerja sama",
+  "tanggung jawab",
+  "tanda tangan",
+];
+
 function preserveInitialCase(original: string, target: string): string {
   const first = original[0];
   if (first && first === first.toUpperCase() && first !== first.toLowerCase()) {
@@ -168,6 +186,17 @@ function preserveInitialCase(original: string, target: string): string {
 function extractLookupWord(finding: DiFinding): string {
   const parts = finding.suggestion.trim().split(/\s+/);
   return (parts[parts.length - 1] || finding.original).toLowerCase();
+}
+
+function markOccupied(occupied: Set<number>, start: number, end: number) {
+  for (let i = start; i < end; i++) occupied.add(i);
+}
+
+function isOccupied(occupied: Set<number>, start: number, end: number): boolean {
+  for (let i = start; i < end; i++) {
+    if (occupied.has(i)) return true;
+  }
+  return false;
 }
 
 /**
@@ -192,26 +221,77 @@ export function analyzeIndonesianText(text: string): FullAnalysisResult {
 
   const occupied = new Set<number>();
   for (const f of findings) {
-    for (let i = f.start; i < f.end; i++) occupied.add(i);
+    markOccupied(occupied, f.start, f.end);
+  }
+
+  let extraIdx = 0;
+
+  // 0a. Kata depan "ke <tempat/arah/nama diri>" yang sudah ditulis terpisah dengan tepat
+  const keSepRegex = /\b(ke)\s+([A-Za-zÀ-ÿ]+(?:-[A-Za-zÀ-ÿ]+)?)\b/gi;
+  let keMatch: RegExpExecArray | null;
+  while ((keMatch = keSepRegex.exec(text)) !== null) {
+    const start = keMatch.index;
+    const original = keMatch[0];
+    const end = start + original.length;
+    if (isOccupied(occupied, start, end)) continue;
+
+    const nextWord = keMatch[2];
+    if (isLikelyPrepositionTarget(nextWord)) {
+      findings.push({
+        id: `extra-${extraIdx++}`,
+        start,
+        end,
+        original,
+        suggestion: original,
+        status: "correct",
+        category: "ke-preposition",
+        ruleLabel: "Kata Depan ke (Dipisah)",
+        reason: `"${keMatch[1]}" berfungsi sebagai kata depan yang menunjukkan arah atau tujuan sebelum "${nextWord}".`,
+        testHint: `Uji kata depan: "${original}" sejajar dengan "di ${nextWord}" atau "dari ${nextWord}".`,
+        lookupWord: nextWord.toLowerCase(),
+      });
+      markOccupied(occupied, start, end);
+    }
+  }
+
+  // 0b. Frasa baku dua kata (mis. "terima kasih", "kerja sama")
+  const phraseRegex = new RegExp(
+    `\\b(${STANDARD_PHRASES.join("|").replace(/\s+/g, "\\s+")})\\b`,
+    "gi"
+  );
+  let phraseMatch: RegExpExecArray | null;
+  while ((phraseMatch = phraseRegex.exec(text)) !== null) {
+    const start = phraseMatch.index;
+    const original = phraseMatch[0];
+    const end = start + original.length;
+    if (isOccupied(occupied, start, end)) continue;
+
+    const normalized = original.toLowerCase().replace(/\s+/g, " ");
+    findings.push({
+      id: `extra-${extraIdx++}`,
+      start,
+      end,
+      original,
+      suggestion: original,
+      status: "correct",
+      category: "nonstandard",
+      ruleLabel: "Kata Baku (EYD V)",
+      reason: `Penulisan gabungan kata "${original}" sudah ditulis terpisah sesuai kaidah EYD V.`,
+      testHint: `Gabungan kata dasar tanpa imbuhan depan-belakang ditulis terpisah.`,
+      lookupWord: normalized.split(" ")[0],
+    });
+    markOccupied(occupied, start, end);
   }
 
   const wordRegex = /\b([A-Za-zÀ-ÿ]+(?:-[A-Za-zÀ-ÿ]+)?)\b/g;
   let match: RegExpExecArray | null;
-  let extraIdx = 0;
 
   while ((match = wordRegex.exec(text)) !== null) {
     const start = match.index;
     const original = match[1];
     const end = start + original.length;
 
-    let overlaps = false;
-    for (let i = start; i < end; i++) {
-      if (occupied.has(i)) {
-        overlaps = true;
-        break;
-      }
-    }
-    if (overlaps) continue;
+    if (isOccupied(occupied, start, end)) continue;
 
     const lower = original.toLowerCase();
 
@@ -254,7 +334,7 @@ export function analyzeIndonesianText(text: string): FullAnalysisResult {
       continue;
     }
 
-    // 3. Peluluhan imbuhan meN- / peN- (K-T-S-P)
+    // 3a. Peluluhan imbuhan meN- / peN- (Salah)
     if (KTSP_AFFIX_MAP[lower]) {
       const { fix, base } = KTSP_AFFIX_MAP[lower];
       const suggestion = preserveInitialCase(original, fix);
@@ -274,7 +354,26 @@ export function analyzeIndonesianText(text: string): FullAnalysisResult {
       continue;
     }
 
-    // 4. Kosakata tidak baku menurut EYD V & KBBI
+    // 3b. Peluluhan imbuhan meN- / peN- (Sudah Tepat)
+    if (VALID_KTSP_MAP[lower]) {
+      const base = VALID_KTSP_MAP[lower];
+      findings.push({
+        id: `extra-${extraIdx++}`,
+        start,
+        end,
+        original,
+        suggestion: original,
+        status: "correct",
+        category: "affix-ktsp",
+        ruleLabel: "Peluluhan K-T-S-P",
+        reason: `Peluluhan imbuhan pada "${original}" (kata dasar "${base}") sudah sesuai kaidah EYD V.`,
+        testHint: `Kaidah K-T-S-P: meN-/peN- + "${base}" → "${lower}".`,
+        lookupWord: lower,
+      });
+      continue;
+    }
+
+    // 4a. Kosakata tidak baku menurut EYD V & KBBI (Salah)
     if (NONSTANDARD_WORDS[lower]) {
       const baku = NONSTANDARD_WORDS[lower];
       const suggestion = preserveInitialCase(original, baku);
@@ -290,6 +389,24 @@ export function analyzeIndonesianText(text: string): FullAnalysisResult {
         reason: `"${original}" merupakan bentuk tidak baku. Bentuk baku yang sesuai EYD V dan KBBI adalah "${suggestion}".`,
         testHint: `Gunakan "${suggestion}" untuk penulisan resmi atau formal.`,
         lookupWord: baku.split(/\s+/)[0],
+      });
+      continue;
+    }
+
+    // 4b. Kosakata baku EYD V & KBBI (Sudah Tepat)
+    if (TRACKED_STANDARD_SINGLE_WORDS.has(lower)) {
+      findings.push({
+        id: `extra-${extraIdx++}`,
+        start,
+        end,
+        original,
+        suggestion: original,
+        status: "correct",
+        category: "nonstandard",
+        ruleLabel: "Kata Baku (KBBI)",
+        reason: `"${original}" sudah merupakan bentuk baku yang sesuai EYD V dan KBBI.`,
+        testHint: `Ejaan baku terverifikasi untuk penulisan formal.`,
+        lookupWord: lower,
       });
     }
   }

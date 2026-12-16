@@ -14,6 +14,14 @@ describe("analyzeIndonesianText", () => {
     );
   });
 
+  it("menampilkan kata baku, ke terpisah, dan peluluhan K-T-S-P yang sudah tepat di Hasil Pemeriksaan", () => {
+    const result = analyzeIndonesianText(
+      "Analisis risiko dikirim ke Jakarta dan memengaruhi aktivitas tim."
+    );
+    assert.equal(result.summary.incorrect, 0);
+    assert.equal(result.summary.correct, 6);
+  });
+
   it("mengenali peluluhan imbuhan meN- dan peN- dengan benar", () => {
     const result = analyzeIndonesianText(
       "Penterjemah mensukseskan acara dan mengkonsumsi buah."
