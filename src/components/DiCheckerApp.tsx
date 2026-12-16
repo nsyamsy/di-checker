@@ -24,6 +24,7 @@ import {
   ExternalLinkIcon,
   HelpCircleIcon,
   MoonIcon,
+  ScanTextIcon,
   SearchIcon,
   SunIcon,
   TrashIcon,
@@ -357,7 +358,35 @@ export default function DiCheckerApp() {
             </h1>
           </div>
 
-          <nav aria-label="Navigasi utama" className="flex shrink-0 items-center gap-2">
+          <nav aria-label="Navigasi utama" className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={checkAiSlop}
+              aria-label="Deteksi gaya penulisan AI"
+              title={
+                checkAiSlop
+                  ? "Nonaktifkan deteksi gaya AI"
+                  : "Aktifkan deteksi gaya AI"
+              }
+              onClick={() => {
+                setCheckAiSlop((prev) => {
+                  const next = !prev;
+                  if (!next && filter === "ai") setFilter("all");
+                  return next;
+                });
+              }}
+              className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-2.5 py-2 text-xs sm:px-3 sm:text-sm font-medium transition-colors ${focusClass} ${
+                checkAiSlop
+                  ? "border-sky-700 bg-sky-700 text-white dark:border-sky-500 dark:bg-sky-600 dark:text-white"
+                  : "border-stone-300 bg-white text-stone-800 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+              }`}
+            >
+              <ScanTextIcon className="h-4 w-4 shrink-0" />
+              <span className="sm:hidden">AI</span>
+              <span className="hidden sm:inline">Gaya AI</span>
+            </button>
+
             <button
               type="button"
               onClick={toggleTheme}
@@ -466,64 +495,36 @@ export default function DiCheckerApp() {
           </section>
         )}
 
-        {/* Bar contoh teks & toggle Cek Gaya AI */}
+        {/* Bar contoh teks */}
         <section aria-label="Contoh teks uji" className="mb-4 sm:mb-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              {SAMPLE_PRESETS.map((preset) => {
-                const isActive = activePresetId === preset.id;
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    aria-pressed={isActive}
-                    onClick={() => {
-                      setText(preset.text);
-                      setActivePresetId(preset.id);
-                      if (preset.id === "gaya-ai") {
-                        setCheckAiSlop(true);
-                      }
-                      setSelectedId(null);
-                      setFilter("all");
-                    }}
-                    className={`min-h-[44px] rounded-md border px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${focusClass} ${
-                      isActive
-                        ? "border-stone-900 bg-stone-900 text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
-                        : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
-                    }`}
-                    title={preset.description}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <button
-              type="button"
-              role="switch"
-              aria-checked={checkAiSlop}
-              onClick={() => {
-                setCheckAiSlop((prev) => {
-                  const next = !prev;
-                  if (!next && filter === "ai") setFilter("all");
-                  return next;
-                });
-              }}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3.5 py-2 text-xs sm:text-sm font-semibold transition-colors ${focusClass} ${
-                checkAiSlop
-                  ? "border-sky-700 bg-sky-700 text-white dark:border-sky-500 dark:bg-sky-600 dark:text-white"
-                  : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
-              }`}
-            >
-              <span
-                aria-hidden="true"
-                className={`h-2.5 w-2.5 rounded-full ${
-                  checkAiSlop ? "bg-white" : "bg-stone-400 dark:bg-stone-500"
-                }`}
-              />
-              <span>Cek Gaya AI</span>
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {SAMPLE_PRESETS.map((preset) => {
+              const isActive = activePresetId === preset.id;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    setText(preset.text);
+                    setActivePresetId(preset.id);
+                    if (preset.id === "gaya-ai") {
+                      setCheckAiSlop(true);
+                    }
+                    setSelectedId(null);
+                    setFilter("all");
+                  }}
+                  className={`min-h-[44px] rounded-md border px-3 py-2 text-xs sm:text-sm font-medium transition-colors ${focusClass} ${
+                    isActive
+                      ? "border-stone-900 bg-stone-900 text-white dark:border-stone-100 dark:bg-stone-100 dark:text-stone-900"
+                      : "border-stone-300 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800"
+                  }`}
+                  title={preset.description}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
           </div>
         </section>
 
