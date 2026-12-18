@@ -625,15 +625,14 @@ export default function DiCheckerApp() {
               ) : (
                 <BookOpenIcon className="h-4 w-4 shrink-0" />
               )}
-              <span className="sm:hidden">{showGuide ? (isEn ? "Close" : "Tutup") : (isEn ? "Guide" : "Panduan")}</span>
-              <span className="hidden sm:inline">
+              <span>
                 {showGuide
                   ? isEn
-                    ? "Close Guide"
-                    : "Tutup Panduan EYD V"
+                    ? "Close"
+                    : "Tutup"
                   : isEn
-                    ? "Grammar Guide"
-                    : "Panduan Singkat EYD V"}
+                    ? "Guide"
+                    : "Panduan"}
               </span>
             </button>
           </nav>
