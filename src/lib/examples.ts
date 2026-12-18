@@ -41,9 +41,9 @@ export const SAMPLE_PRESETS: SamplePreset[] = [
 export const ENGLISH_PRESETS: SamplePreset[] = [
   {
     id: "en-mixed",
-    label: "Mixed Grammar",
-    description: "Tests spelling, articles, prepositions, uncountables, and redundancies.",
-    text: "We will discuss about the informations in Monday. Please recieve a apple untill tommorow and return back the form.",
+    label: "Grammar & Spelling",
+    description: "Tests subject-verb agreement, tenses, prepositions, articles, and spelling.",
+    text: "She don't likes go to school yesterday and there is many peoples. We will discuss about the informations in Monday.",
   },
   {
     id: "en-homophones",

@@ -28,4 +28,14 @@ describe("analyzeEnglishText", () => {
       "This is an important document and hello because of experience."
     );
   });
+
+  it("checks subject-verb agreement, modals, prepositions, and contractions", () => {
+    const result = analyzeEnglishText(
+      "She don't know i have went to Paris and she is interested on art."
+    );
+    assert.equal(
+      result.correctedText,
+      "She doesn't know I have gone to Paris and she is interested in art."
+    );
+  });
 });

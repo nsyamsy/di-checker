@@ -14,6 +14,10 @@ import {
 } from "@/lib/ai-slop-analyzer";
 import { ENGLISH_PRESETS, SAMPLE_PRESETS } from "@/lib/examples";
 import type { KbbiLookupResponse } from "@/app/api/kbbi/route";
+import type {
+  GrammarCheckResponse,
+  RemoteGrammarMatch,
+} from "@/app/api/grammar/route";
 import {
   AlertCircleIcon,
   BookOpenIcon,
@@ -141,6 +145,11 @@ export default function DiCheckerApp() {
   const [kbbiResult, setKbbiResult] = useState<KbbiLookupResponse | null>(null);
   const [kbbiError, setKbbiError] = useState<string | null>(null);
 
+  // State deep grammar check (LanguageTool) untuk mode English
+  const [remoteGrammar, setRemoteGrammar] = useState<RemoteGrammarMatch[]>([]);
+  const [grammarLoading, setGrammarLoading] = useState(false);
+  const [grammarStatus, setGrammarStatus] = useState<"idle" | "ok" | "unavailable">("idle");
+
   const theme = useSyncExternalStore(
     subscribeTheme,
     getThemeSnapshot,
@@ -181,6 +190,54 @@ export default function DiCheckerApp() {
     setKbbiError(null);
   };
 
+  useEffect(() => {
+    if (!isEn || !text.trim()) {
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setGrammarLoading(true);
+      try {
+        const res = await fetch("/api/grammar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+          signal: controller.signal,
+        });
+        if (!res.ok) {
+          setRemoteGrammar([]);
+          setGrammarStatus("unavailable");
+        } else {
+          const data = (await res.json()) as GrammarCheckResponse;
+          setRemoteGrammar(data.matches ?? []);
+          setGrammarStatus(data.status);
+        }
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          setRemoteGrammar([]);
+          setGrammarStatus("unavailable");
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setGrammarLoading(false);
+        }
+      }
+    }, 500);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [isEn, text]);
+
+  const activeRemoteGrammar = useMemo(
+    () => (isEn && text.trim() ? remoteGrammar : []),
+    [isEn, remoteGrammar, text]
+  );
+  const activeGrammarLoading = isEn && Boolean(text.trim()) && grammarLoading;
+  const activeGrammarStatus = isEn && text.trim() ? grammarStatus : "idle";
+
   const analysis = useMemo(
     () => (isEn ? analyzeEnglishText(text) : analyzeIndonesianText(text)),
     [isEn, text]
@@ -204,31 +261,83 @@ export default function DiCheckerApp() {
       lookupWord: f.lookupWord,
     }));
 
-    if (!aiAnalysis || aiAnalysis.findings.length === 0) return base;
-
     const occupied = new Set<number>();
+    const mark = (s: number, e: number) => {
+      for (let i = s; i < e; i++) occupied.add(i);
+    };
+    const isUsed = (s: number, e: number) => {
+      for (let i = s; i < e; i++) {
+        if (occupied.has(i)) return true;
+      }
+      return false;
+    };
+
     for (const item of base) {
-      for (let i = item.start; i < item.end; i++) occupied.add(i);
+      mark(item.start, item.end);
     }
 
-    for (const aiItem of aiAnalysis.findings) {
-      let overlaps = false;
-      for (let i = aiItem.start; i < aiItem.end; i++) {
-        if (occupied.has(i)) {
-          overlaps = true;
-          break;
+    if (isEn && activeRemoteGrammar.length > 0) {
+      activeRemoteGrammar.forEach((gm, idx) => {
+        if (!isUsed(gm.start, gm.end)) {
+          base.push({
+            id: `lt-${idx}`,
+            start: gm.start,
+            end: gm.end,
+            original: gm.original,
+            suggestion: gm.suggestion,
+            status: "incorrect",
+            ruleLabel: gm.ruleLabel,
+            reason: gm.reason,
+            testHint: gm.testHint,
+            lookupWord:
+              gm.suggestion.split(/\s+/).pop()?.replace(/[^a-z']/gi, "") ||
+              gm.original.toLowerCase(),
+          });
+          mark(gm.start, gm.end);
         }
-      }
-      if (!overlaps) {
-        base.push({
-          ...aiItem,
-          status: "ai",
-        });
+      });
+    }
+
+    if (aiAnalysis && aiAnalysis.findings.length > 0) {
+      for (const aiItem of aiAnalysis.findings) {
+        if (!isUsed(aiItem.start, aiItem.end)) {
+          base.push({
+            ...aiItem,
+            status: "ai",
+          });
+          mark(aiItem.start, aiItem.end);
+        }
       }
     }
 
     return base.sort((a, b) => a.start - b.start);
-  }, [analysis.findings, aiAnalysis]);
+  }, [analysis.findings, aiAnalysis, isEn, activeRemoteGrammar]);
+
+  const incorrectCount = useMemo(
+    () => combinedFindings.filter((f) => f.status === "incorrect").length,
+    [combinedFindings]
+  );
+  const ambiguousCount = useMemo(
+    () => combinedFindings.filter((f) => f.status === "ambiguous").length,
+    [combinedFindings]
+  );
+  const correctCount = useMemo(
+    () => combinedFindings.filter((f) => f.status === "correct").length,
+    [combinedFindings]
+  );
+  const fullCorrectedText = useMemo(() => {
+    if (!text) return text;
+    let out = "";
+    let cursor = 0;
+    for (const item of combinedFindings) {
+      if (item.start < cursor) continue;
+      out += text.slice(cursor, item.start);
+      out += item.status === "incorrect" ? item.suggestion : item.original;
+      cursor = item.end;
+    }
+    out += text.slice(cursor);
+    return out;
+  }, [combinedFindings, text]);
 
   const aiCount = useMemo(
     () => combinedFindings.filter((f) => f.status === "ai").length,
@@ -246,11 +355,13 @@ export default function DiCheckerApp() {
   }, [text]);
 
   const handleApplyAll = () => {
-    if (analysis.summary.incorrect === 0) return;
-    const count = analysis.summary.incorrect;
-    setText(analysis.correctedText);
+    if (incorrectCount === 0) return;
+    const count = incorrectCount;
+    setText(fullCorrectedText);
     setSelectedId(null);
-    setAppliedNotice(`${count} perbaikan diterapkan.`);
+    setAppliedNotice(
+      isEn ? `Applied ${count} fix(es).` : `${count} perbaikan diterapkan.`
+    );
     setTimeout(() => setAppliedNotice(null), 3000);
   };
 
@@ -265,11 +376,13 @@ export default function DiCheckerApp() {
 
   const handleCopyCorrected = async () => {
     try {
-      await navigator.clipboard.writeText(analysis.correctedText);
+      await navigator.clipboard.writeText(fullCorrectedText);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      setAppliedNotice("Gagal menyalin ke papan klip.");
+      setAppliedNotice(
+        isEn ? "Failed to copy to clipboard." : "Gagal menyalin ke papan klip."
+      );
       setTimeout(() => setAppliedNotice(null), 2500);
     }
   };
@@ -711,18 +824,30 @@ export default function DiCheckerApp() {
                 <button
                   type="button"
                   onClick={handleApplyAll}
-                  disabled={analysis.summary.incorrect === 0}
+                  disabled={incorrectCount === 0}
                   className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-md bg-stone-900 px-3.5 py-2 text-sm font-semibold text-white hover:bg-stone-800 disabled:bg-stone-300 disabled:text-stone-600 sm:flex-none sm:px-4 dark:bg-stone-100 dark:text-stone-900 dark:hover:bg-stone-200 dark:disabled:bg-stone-800 dark:disabled:text-stone-500 ${focusClass}`}
                 >
                   <CheckDoubleIcon className="h-4 w-4 shrink-0" />
-                  <span>Perbaiki Semua ({analysis.summary.incorrect})</span>
+                  <span>
+                    {isEn
+                      ? `Fix All (${incorrectCount})`
+                      : `Perbaiki Semua (${incorrectCount})`}
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleCopyCorrected}
                   disabled={!text.trim()}
-                  aria-label={copied ? "Teks hasil tersalin" : "Salin teks hasil"}
+                  aria-label={
+                    copied
+                      ? isEn
+                        ? "Copied corrected text"
+                        : "Teks hasil tersalin"
+                      : isEn
+                        ? "Copy corrected text"
+                        : "Salin teks hasil"
+                  }
                   className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-800 hover:bg-stone-100 disabled:opacity-50 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800 ${focusClass}`}
                 >
                   {copied ? (
@@ -730,7 +855,15 @@ export default function DiCheckerApp() {
                   ) : (
                     <CopyIcon className="h-4 w-4 shrink-0" />
                   )}
-                  <span>{copied ? "Tersalin" : "Salin"}</span>
+                  <span>
+                    {copied
+                      ? isEn
+                        ? "Copied"
+                        : "Tersalin"
+                      : isEn
+                        ? "Copy"
+                        : "Salin"}
+                  </span>
                 </button>
 
                 <button
@@ -761,31 +894,56 @@ export default function DiCheckerApp() {
 
             <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-xs sm:p-5 dark:border-stone-800 dark:bg-stone-900">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-stone-100 pb-2.5 dark:border-stone-800">
-                <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                  Pratinjau Sorotan Interaktif
-                </h2>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+                    {isEn ? "Interactive Highlight Preview" : "Pratinjau Sorotan Interaktif"}
+                  </h2>
+                  {activeGrammarLoading && (
+                    <span className="font-mono text-[11px] text-stone-500 dark:text-stone-400">
+                      Checking grammar...
+                    </span>
+                  )}
+                </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs text-stone-600 dark:text-stone-400">
                   <span className="inline-flex items-center gap-1 text-red-700 dark:text-red-300">
                     <AlertCircleIcon className="h-3.5 w-3.5" />
-                    Salah
+                    {isEn ? "Error" : "Salah"}
                   </span>
                   <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300">
                     <HelpCircleIcon className="h-3.5 w-3.5" />
-                    Konteks
+                    {isEn ? "Context" : "Konteks"}
                   </span>
                   <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300">
                     <CheckCircleIcon className="h-3.5 w-3.5" />
-                    Tepat
+                    {isEn ? "Correct" : "Tepat"}
                   </span>
                   {checkAiSlop && (
                     <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-300">
                       <SearchIcon className="h-3.5 w-3.5" />
-                      Indikasi AI
+                      {isEn ? "AI Cue" : "Indikasi AI"}
                     </span>
                   )}
                 </div>
               </div>
               {renderHighlightedText()}
+
+              {incorrectCount > 0 && fullCorrectedText !== text && (
+                <div className="mt-4 rounded-md border border-emerald-200 bg-emerald-50/70 p-3.5 dark:border-emerald-900 dark:bg-emerald-950/30">
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-emerald-900 dark:text-emerald-200">
+                      {isEn ? "Suggested Sentence" : "Saran Perbaikan Kalimat"}
+                    </span>
+                    {activeGrammarStatus === "unavailable" && (
+                      <span className="text-[11px] text-stone-500 dark:text-stone-400">
+                        Offline grammar rules active
+                      </span>
+                    )}
+                  </div>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-900 dark:text-stone-100">
+                    {fullCorrectedText}
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Pencarian langsung ke KBBI Daring (tanpa database) */}
@@ -909,41 +1067,41 @@ export default function DiCheckerApp() {
           <section className="lg:col-span-5" aria-label="Hasil analisis dan temuan">
             <div className="rounded-lg border border-stone-200 bg-white p-4 shadow-xs sm:p-5 dark:border-stone-800 dark:bg-stone-900">
               <h2 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
-                Hasil Pemeriksaan
+                {isEn ? "Analysis Results" : "Hasil Pemeriksaan"}
               </h2>
 
               <div className="mt-3 grid grid-cols-3 gap-2">
                 <div className="rounded-md border border-red-200 bg-red-50 p-2.5 sm:p-3 dark:border-red-900 dark:bg-red-950/40">
                   <div className="flex items-center justify-between gap-1 text-red-900 dark:text-red-200">
                     <span className="font-mono text-lg sm:text-xl font-bold">
-                      {analysis.summary.incorrect}
+                      {incorrectCount}
                     </span>
                     <AlertCircleIcon className="h-4 w-4 shrink-0" />
                   </div>
                   <div className="mt-0.5 text-[11px] sm:text-xs font-medium text-red-800 dark:text-red-300">
-                    Salah
+                    {isEn ? "Errors" : "Salah"}
                   </div>
                 </div>
                 <div className="rounded-md border border-amber-200 bg-amber-50 p-2.5 sm:p-3 dark:border-amber-900 dark:bg-amber-950/40">
                   <div className="flex items-center justify-between gap-1 text-amber-900 dark:text-amber-200">
                     <span className="font-mono text-lg sm:text-xl font-bold">
-                      {analysis.summary.ambiguous}
+                      {ambiguousCount}
                     </span>
                     <HelpCircleIcon className="h-4 w-4 shrink-0" />
                   </div>
                   <div className="mt-0.5 text-[11px] sm:text-xs font-medium text-amber-800 dark:text-amber-300">
-                    Konteks
+                    {isEn ? "Context" : "Konteks"}
                   </div>
                 </div>
                 <div className="rounded-md border border-emerald-200 bg-emerald-50 p-2.5 sm:p-3 dark:border-emerald-900 dark:bg-emerald-950/40">
                   <div className="flex items-center justify-between gap-1 text-emerald-900 dark:text-emerald-200">
                     <span className="font-mono text-lg sm:text-xl font-bold">
-                      {analysis.summary.correct}
+                      {correctCount}
                     </span>
                     <CheckCircleIcon className="h-4 w-4 shrink-0" />
                   </div>
                   <div className="mt-0.5 text-[11px] sm:text-xs font-medium text-emerald-800 dark:text-emerald-300">
-                    Tepat
+                    {isEn ? "Correct" : "Tepat"}
                   </div>
                 </div>
               </div>
@@ -967,21 +1125,29 @@ export default function DiCheckerApp() {
               >
                 {(
                   [
-                    { key: "all", label: `Semua (${combinedFindings.length})` },
+                    {
+                      key: "all",
+                      label: `${isEn ? "All" : "Semua"} (${combinedFindings.length})`,
+                    },
                     {
                       key: "incorrect",
-                      label: `Salah (${analysis.summary.incorrect})`,
+                      label: `${isEn ? "Errors" : "Salah"} (${incorrectCount})`,
                     },
                     {
                       key: "ambiguous",
-                      label: `Konteks (${analysis.summary.ambiguous})`,
+                      label: `${isEn ? "Context" : "Konteks"} (${ambiguousCount})`,
                     },
                     {
                       key: "correct",
-                      label: `Tepat (${analysis.summary.correct})`,
+                      label: `${isEn ? "Correct" : "Tepat"} (${correctCount})`,
                     },
                     ...(checkAiSlop
-                      ? [{ key: "ai" as const, label: `Indikasi AI (${aiCount})` }]
+                      ? [
+                          {
+                            key: "ai" as const,
+                            label: `${isEn ? "AI Cue" : "Indikasi AI"} (${aiCount})`,
+                          },
+                        ]
                       : []),
                   ] as const
                 ).map((tab) => {

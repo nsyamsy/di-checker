@@ -143,6 +143,157 @@ const REDUNDANT_PHRASES: Array<{
   },
 ];
 
+const GRAMMAR_PATTERNS: Array<{
+  pattern: RegExp;
+  getFix: (match: RegExpExecArray) => string;
+  ruleLabel: string;
+  reason: (orig: string, fix: string) => string;
+  hint: string;
+}> = [
+  // Subject-verb agreement
+  {
+    pattern: /\b(he|she|it)\s+don't\b/gi,
+    getFix: (m) => `${m[1]} doesn't`,
+    ruleLabel: "Subject-Verb Agreement",
+    reason: (_o, fix) => `Third-person singular subject takes "doesn't" (${fix}).`,
+    hint: 'Use "doesn\'t" with he, she, or it.',
+  },
+  {
+    pattern: /\b(I|you|we|they)\s+doesn't\b/gi,
+    getFix: (m) => `${m[1]} don't`,
+    ruleLabel: "Subject-Verb Agreement",
+    reason: (_o, fix) => `Use "don't" instead of "doesn't" (${fix}).`,
+    hint: 'Use "don\'t" with I, you, we, or they.',
+  },
+  {
+    pattern: /\bI\s+(is|are)\b/g,
+    getFix: () => "I am",
+    ruleLabel: "Subject-Verb Agreement",
+    reason: () => '"I" always pairs with "am" in the present tense.',
+    hint: 'Replace with "I am".',
+  },
+  {
+    pattern: /\b(he|she|it)\s+are\b/gi,
+    getFix: (m) => `${m[1]} is`,
+    ruleLabel: "Subject-Verb Agreement",
+    reason: (_o, fix) => `Singular subject takes "is" (${fix}).`,
+    hint: 'Use "is" with he, she, or it.',
+  },
+  {
+    pattern: /\b(he|she|it)\s+were\b/gi,
+    getFix: (m) => `${m[1]} was`,
+    ruleLabel: "Subject-Verb Agreement",
+    reason: (_o, fix) => `Singular subject takes "was" in past tense (${fix}).`,
+    hint: 'Use "was" with he, she, or it.',
+  },
+  {
+    pattern: /\b(we|they|you)\s+is\b/gi,
+    getFix: (m) => `${m[1]} are`,
+    ruleLabel: "Subject-Verb Agreement",
+    reason: (_o, fix) => `Plural/you subject takes "are" (${fix}).`,
+    hint: 'Use "are" with we, you, or they.',
+  },
+  {
+    pattern: /\b(we|they|you)\s+was\b/gi,
+    getFix: (m) => `${m[1]} were`,
+    ruleLabel: "Subject-Verb Agreement",
+    reason: (_o, fix) => `Plural/you subject takes "were" in past tense (${fix}).`,
+    hint: 'Use "were" with we, you, or they.',
+  },
+  {
+    pattern: /\b(he|she|it)\s+have\b/gi,
+    getFix: (m) => `${m[1]} has`,
+    ruleLabel: "Subject-Verb Agreement",
+    reason: (_o, fix) => `Third-person singular takes "has" (${fix}).`,
+    hint: 'Use "has" with he, she, or it.',
+  },
+  {
+    pattern: /\b(there)\s+is\s+(many|several|two|three|four|five|lots of|a lot of)\b/gi,
+    getFix: (m) => `${m[1]} are ${m[2]}`,
+    ruleLabel: "Subject-Verb Agreement",
+    reason: (_o, fix) => `Plural quantifier requires "there are" (${fix}).`,
+    hint: 'Use "there are" before plural nouns.',
+  },
+  // Modal / Auxiliary + base verb
+  {
+    pattern: /\b(did|didn't)\s+(went|saw|came|ate|wrote|took|made|knew|gave)\b/gi,
+    getFix: (m) => {
+      const base: Record<string, string> = {
+        went: "go", saw: "see", came: "come", ate: "eat",
+        wrote: "write", took: "take", made: "make", knew: "know", gave: "give",
+      };
+      return `${m[1]} ${base[m[2].toLowerCase()] || m[2]}`;
+    },
+    ruleLabel: "Verb Tense (Base Form)",
+    reason: (_o, fix) => `After "did/didn't", use the base verb form (${fix}).`,
+    hint: 'Use base infinitive after did / didn\'t.',
+  },
+  {
+    pattern: /\b(can|could|will|would|should|must|may|might)\s+to\s+([a-z]+)\b/gi,
+    getFix: (m) => `${m[1]} ${m[2]}`,
+    ruleLabel: "Modal Verb",
+    reason: (_o, fix) => `Modal verbs are followed directly by the base verb without "to" (${fix}).`,
+    hint: 'Remove "to" after modal verbs.',
+  },
+  {
+    pattern: /\b(have|has|had)\s+(went|saw|did|wrote|ate|came|took|gave|broke|spoke)\b/gi,
+    getFix: (m) => {
+      const pp: Record<string, string> = {
+        went: "gone", saw: "seen", did: "done", wrote: "written",
+        ate: "eaten", came: "come", took: "taken", gave: "given",
+        broke: "broken", spoke: "spoken",
+      };
+      return `${m[1]} ${pp[m[2].toLowerCase()] || m[2]}`;
+    },
+    ruleLabel: "Past Participle",
+    reason: (_o, fix) => `Perfect tense requires the past participle form (${fix}).`,
+    hint: 'Use V3 (past participle) after have/has/had.',
+  },
+  // Preposition grammar
+  {
+    pattern: /\binterested\s+on\b/gi,
+    getFix: (m) => `${m[0].slice(0, 10)} in`,
+    ruleLabel: "Preposition",
+    reason: () => '"Interested" pairs with "in", not "on".',
+    hint: 'Use "interested in".',
+  },
+  {
+    pattern: /\bdepend\s+of\b/gi,
+    getFix: (m) => `${m[0].slice(0, 6)} on`,
+    ruleLabel: "Preposition",
+    reason: () => '"Depend" pairs with "on", not "of".',
+    hint: 'Use "depend on".',
+  },
+  {
+    pattern: /\bmarried\s+with\b/gi,
+    getFix: (m) => `${m[0].slice(0, 7)} to`,
+    ruleLabel: "Preposition",
+    reason: () => 'Use "married to" someone, not "married with".',
+    hint: 'Use "married to".',
+  },
+  {
+    pattern: /\b(listen|explain)\s+(me|him|her|us|them)\b/gi,
+    getFix: (m) => `${m[1]} to ${m[2]}`,
+    ruleLabel: "Preposition",
+    reason: (orig, fix) => `"${orig.split(" ")[0]}" requires "to" before an indirect object (${fix}).`,
+    hint: 'Insert "to" before the person.',
+  },
+  // Contractions & standalone lowercase 'i'
+  {
+    pattern: /\b(dont|cant|didnt|doesnt|wont|isnt|arent|wasnt|werent)\b/gi,
+    getFix: (m) => {
+      const map: Record<string, string> = {
+        dont: "don't", cant: "can't", didnt: "didn't", doesnt: "doesn't",
+        wont: "won't", isnt: "isn't", arent: "aren't", wasnt: "wasn't", werent: "weren't",
+      };
+      return preserveCase(m[1], map[m[1].toLowerCase()] || m[1]);
+    },
+    ruleLabel: "Contraction",
+    reason: (_o, fix) => `Missing apostrophe in contraction (${fix}).`,
+    hint: 'Add the apostrophe in negative contractions.',
+  },
+];
+
 const CONTEXTUAL_GROUPS: Array<{
   words: string[];
   reason: string;
@@ -263,6 +414,55 @@ export function analyzeEnglishText(text: string): EnglishAnalysisResult {
       });
       markRange(occupied, start, end);
     }
+  }
+
+  // 2b. Grammar patterns (subject-verb agreement, modals, tenses, prepositions, contractions)
+  for (const rule of GRAMMAR_PATTERNS) {
+    rule.pattern.lastIndex = 0;
+    while ((m = rule.pattern.exec(text)) !== null) {
+      const start = m.index;
+      const original = m[0];
+      const end = start + original.length;
+      if (isRangeUsed(occupied, start, end)) continue;
+
+      const suggestion = rule.getFix(m);
+      findings.push({
+        id: `en-${idx++}`,
+        start,
+        end,
+        original,
+        suggestion,
+        status: "incorrect",
+        category: "nonstandard",
+        ruleLabel: rule.ruleLabel,
+        reason: rule.reason(original, suggestion),
+        testHint: rule.hint,
+        lookupWord: suggestion.split(" ").pop()?.replace(/[^a-z']/gi, "") || original.toLowerCase(),
+      });
+      markRange(occupied, start, end);
+    }
+  }
+
+  // Standalone lowercase "i" -> "I"
+  const lowercaseIRegex = /\bi\b/g;
+  while ((m = lowercaseIRegex.exec(text)) !== null) {
+    const start = m.index;
+    const end = start + 1;
+    if (isRangeUsed(occupied, start, end)) continue;
+    findings.push({
+      id: `en-${idx++}`,
+      start,
+      end,
+      original: "i",
+      suggestion: "I",
+      status: "incorrect",
+      category: "nonstandard",
+      ruleLabel: "Capitalization",
+      reason: 'The personal pronoun "I" is always capitalized in English.',
+      testHint: 'Replace lowercase "i" with "I".',
+      lookupWord: "i",
+    });
+    markRange(occupied, start, end);
   }
 
   // 3. Article "a" vs "an"
